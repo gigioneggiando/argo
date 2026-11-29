@@ -372,6 +372,7 @@ class PipelineConfig:
     # backend. Supersedes codex_model for building the chain; assumes no per-stage codex_stage_models
     # (the common case). See runner._expand_backend and docs/backends.md.
     codex_model_chain: list[str] = field(default_factory=list)
+    codex_daybreak: bool = False  # opt-in per-run; account/project must already be approved
     codex_oss: bool = False             # use Codex's open-source provider (--oss)
     codex_local_provider: str | None = None  # "ollama" | "lmstudio" (with --oss)
     # Codex features passed as `--disable <name>` on every session. multi_agent is off by default:

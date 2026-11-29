@@ -52,6 +52,7 @@ def _build_config(
     session_budget: Optional[float] = None,
     codex_model: Optional[str] = None,
     codex_model_chain: Optional[str] = None,
+    codex_daybreak: bool = False,
     codex_oss: bool = False,
     codex_local_provider: Optional[str] = None,
     codex_context_window: Optional[int] = None,
@@ -95,6 +96,7 @@ def _build_config(
         session_max_turns=max_turns,
         session_max_cost_usd=session_budget,
         codex_model=codex_model,
+        codex_daybreak=codex_daybreak,
         codex_oss=codex_oss,
         codex_local_provider=codex_local_provider,
         codex_context_window=codex_context_window,
@@ -264,6 +266,10 @@ CodexModelChainOpt = typer.Option(None, "--codex-model-chain",
                                   "(crossed with --codex-accounts) before dropping to --fallback. "
                                   "Supersedes --codex-model for codex.")
 CodexOssOpt = typer.Option(False, "--codex-oss", help="(runner=codex) use the open-source provider (--oss)")
+CodexDaybreakOpt = typer.Option(
+    False, "--codex-daybreak",
+    help="(runner=codex) pass -c daybreak=true to each headless Codex call; requires Daybreak "
+         "access on every selected account and a compatible model; never changes account settings")
 CodexFsJailOpt = typer.Option(
     False, "--codex-fs-jail",
     help="(runner=codex) EXPERIMENTAL: wrap the Codex session in an external bubblewrap FS jail "
@@ -1442,6 +1448,7 @@ def pipeline(
     max_focuses: Optional[int] = MaxFocusesOpt,
     codex_model: Optional[str] = CodexModelOpt, codex_oss: bool = CodexOssOpt,
     codex_model_chain: Optional[str] = CodexModelChainOpt,
+    codex_daybreak: bool = CodexDaybreakOpt,
     codex_local_provider: Optional[str] = CodexProviderOpt, fallback: Optional[str] = FallbackOpt,
     codex_context_window: Optional[int] = CodexContextWindowOpt,
     codex_fs_jail: bool = CodexFsJailOpt,
@@ -1476,6 +1483,7 @@ def pipeline(
                         max_focuses=max_focuses,
                         codex_model=codex_model, codex_model_chain=codex_model_chain,
                         codex_oss=codex_oss,
+                        codex_daybreak=codex_daybreak,
                         codex_local_provider=codex_local_provider, fallback=fallback,
                         codex_context_window=codex_context_window,
                         codex_fs_jail=codex_fs_jail,

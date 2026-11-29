@@ -1564,6 +1564,8 @@ class CodexRunner(AgentRunner):
                 cmd += ["--local-provider", self.config.codex_local_provider]
         if self.config.codex_model:
             cmd += ["-m", self.config.codex_model]
+        if self.config.codex_daybreak:
+            cmd += ["-c", "daybreak=true"]
         # Tools Argo never wants: multi_agent lets the model spawn sub-agents whose tool calls,
         # tokens and turns never appear in this session's event stream (observed live: a recon
         # session delegated its work to an invisible child) -- that defeats every per-session cap.

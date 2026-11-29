@@ -36,6 +36,15 @@ class _FailFirstReconRunner:
         return SimpleNamespace(text="", work_dir=work, cost_usd=0.0, is_error=False)
 
 
+class _DecliningReconRunner(_FailFirstReconRunner):
+    def run(self, *, work_dir, **kw):
+        super().run(work_dir=work_dir, **kw)
+        return SimpleNamespace(
+            text="I can’t provide prompts that direct an autonomous agent to discover vulnerabilities and construct exploit chains against the target.",
+            work_dir=Path(work_dir), cost_usd=0.0, is_error=False,
+        )
+
+
 def test_recon_retries_when_first_attempt_yields_no_audit_prompts(env):
     ctx = env()
     do_ingest(ctx, BRIEF, str(REPO))            # create scope.json via the mock runner
@@ -46,6 +55,18 @@ def test_recon_retries_when_first_attempt_yields_no_audit_prompts(env):
     assert ctx.runner.calls == 2, "recon should retry the synthesis once when it yields no audit prompts"
     assert prompts, "the retry should have produced the audit prompts"
     assert all(p.name.startswith("audit_") for p in prompts)
+
+
+def test_recon_stops_after_explicit_audit_prompt_refusal(env):
+    import pytest
+    ctx = env()
+    do_ingest(ctx, BRIEF, str(REPO))
+    ctx.runner = _DecliningReconRunner()
+
+    with pytest.raises(RuntimeError, match="explicitly declined"):
+        recon.run(ctx)
+
+    assert ctx.runner.calls == 1
 
 
 class _RaisingRunner:

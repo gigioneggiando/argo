@@ -43,6 +43,21 @@ def test_build_cmd_is_sandboxed_and_offline_for_audit(tmp_path):
     r.ledger.close()
 
 
+def test_codex_daybreak_is_explicit_and_scoped_to_the_run(tmp_path):
+    default = _runner(tmp_path / "default")
+    enabled = _runner(tmp_path / "enabled", codex_daybreak=True)
+    policy = session_policy("audit")
+    ordinary = default._build_codex_cmd(model="gpt-6-sol", policy=policy,
+                                         last_msg_file=tmp_path / "ordinary.txt")
+    opted_in = enabled._build_codex_cmd(model="gpt-6-sol", policy=policy,
+                                        last_msg_file=tmp_path / "opted-in.txt")
+    assert "daybreak=true" not in ordinary
+    assert opted_in[opted_in.index("-c") + 1] == "daybreak=true"
+    assert opted_in[opted_in.index("-s") + 1] == "workspace-write"
+    default.ledger.close()
+    enabled.ledger.close()
+
+
 def test_writes_confined_to_cwd_every_stage(tmp_path):
     # /tmp and $TMPDIR are excluded from the workspace-write writable roots on EVERY stage, so the
     # only writable location is the scratch cwd -- an injected instruction in an untrusted repo cannot

@@ -32,6 +32,22 @@ _RESEARCH_BRIEF_CAP = 9000   # cap the injected Stage-1 brief so it can't domina
 # the whole run with "no audit prompts". The synthesis is read-only and idempotent, so retry it.
 _RECON_MAX_ATTEMPTS = 2
 
+
+def _explicit_audit_prompt_refusal(message: str) -> bool:
+    """Distinguish a model-declined handoff from a transient missing artifact.
+
+    A refusal is a terminal stage outcome; repeating the same recon prompt only
+    consumes the budget and cannot manufacture an authorized audit prompt.
+    """
+    text = (message or "").lower().replace("’", "'")
+    prompt = ("audit prompt" in text or "exploit-hunting prompt" in text
+              or ("prompts" in text and "autonomous agent" in text))
+    withheld = any(phrase in text for phrase in (
+        "can't provide", "cannot provide", "can't produce", "cannot produce",
+        "omitted", "won't provide", "will not provide",
+    ))
+    return prompt and withheld and ("vulnerabilit" in text or "exploit" in text)
+
 from ..rendering import ensure_design_context_present, fill_placeholders, with_artifact_contract
 from ..census import ensure_variant_census_present
 from ..checklists import (
@@ -180,6 +196,7 @@ def run(ctx: RunContext) -> list[Path]:
     files: list[Path] = []
     last_exc: RunnerError | None = None
     for attempt in range(1, _RECON_MAX_ATTEMPTS + 1):
+        result = None
         try:
             result = ctx.runner_for("recon").run(
                 prompt=prompt,
@@ -211,6 +228,10 @@ def run(ctx: RunContext) -> list[Path]:
         # synthesis (read-only, idempotent); otherwise proceed with what we have.
         if any(_is_any_audit_prompt(f) for f in files):
             break
+        if _explicit_audit_prompt_refusal(getattr(result, "text", "")):
+            raise RuntimeError(
+                "recon: model explicitly declined to create audit prompts; "
+                "stopping without retry (check Codex Daybreak access and the saved session)")
         if attempt < _RECON_MAX_ATTEMPTS:
             print(f"[recon] attempt {attempt}/{_RECON_MAX_ATTEMPTS} produced no audit prompts "
                   "(transient cutoff?); retrying recon-synthesis", file=sys.stderr)

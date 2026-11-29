@@ -430,6 +430,17 @@ does not include ("not supported when using Codex with a ChatGPT account"), and 
 `failure_kind = model_unavailable`: no same-account stage retry, but still eligible for the next
 account in `--codex-accounts` or another `--fallback` backend.
 
+**Daybreak on headless Codex calls.** `--codex-daybreak` explicitly adds
+`-c daybreak=true` to each `codex exec` invocation in a pipeline. It is off by
+default, is saved in the run configuration for resume, and does not edit any
+`CODEX_HOME/config.toml`. The account or API project must already have Daybreak
+enabled, and the chosen model must be eligible. A local CLI version that supports
+the setting is also required. Test the exact account/model combination with a
+small `codex exec -c daybreak=true` call before launching a paid audit; the flag
+does not grant access. If recon explicitly declines to write audit prompts,
+Argo now stops after one attempt and keeps the partial inventory rather than
+repeating the same prompt. See the [official CLI guide](https://help.openai.com/en/articles/20001607-using-daybreak-in-codex-cli).
+
 **Re-running the check** (spends a few cents of real calls; run from an empty directory):
 
 ```

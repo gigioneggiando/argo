@@ -648,6 +648,21 @@ def test_single_model_chain_still_wraps_only_when_needed(tmp_path):
         ledger.close()
 
 
+def test_single_account_chain_is_the_effective_stage_model(tmp_path):
+    """A one-account, one-model chain must not fall back to tiered stage defaults."""
+    from argo.ledger import Ledger
+    ledger = Ledger(tmp_path / "l.sqlite")
+    try:
+        cfg = PipelineConfig(runner="codex", codex_accounts=["/acct/c"],
+                             codex_model_chain=["gpt-6-sol"])
+        r = build_runner(cfg, ledger)
+        assert not isinstance(r, FallbackRunner)
+        assert [cfg.model_for(stage) for stage in ("ingest", "recon", "audit", "report")] == ["gpt-6-sol"] * 4
+        assert [r.config.model_for(stage) for stage in ("ingest", "recon", "audit", "report")] == ["gpt-6-sol"] * 4
+    finally:
+        ledger.close()
+
+
 def test_codex_model_chain_roundtrips_through_config_json():
     from argo.config import pipeline_config_from_dict, pipeline_config_to_dict
     cfg = PipelineConfig(runner="codex", codex_model_chain=["gpt-6-astra", "gpt-5.6-sol"])

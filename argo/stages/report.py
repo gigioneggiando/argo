@@ -730,7 +730,28 @@ def _validation_field(f: dict, key: str):
 
 
 def scope_models(ctx: RunContext) -> dict[str, str]:
-    # The model that ACTUALLY ran each pipeline stage (via model_for, so a Codex run reports its
-    # model, not the unused Claude stage_models). Excludes post-run helpers like "chat".
+    # Codex account/model chains override stage defaults at the runner boundary. Read the
+    # per-run call log so the report names attempted models only for stages that actually ran.
+    # The log contains sanitized metadata, not prompts or tool output.
     pipeline_stages = ("ingest", "recon", "audit", "validate", "report")
+    if ctx.config.runner == "codex":
+        observed: dict[str, list[str]] = {}
+        log = ctx.run_dir / "llm_log.jsonl"
+        if log.is_file():
+            for line in log.read_text(encoding="utf-8").splitlines():
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                stage = event.get("stage")
+                model = event.get("served_model") or event.get("model")
+                if stage in pipeline_stages and isinstance(model, str) and model:
+                    models = observed.setdefault(stage, [])
+                    if model not in models:
+                        models.append(model)
+        if observed:
+            return {stage: ", ".join(observed[stage]) for stage in pipeline_stages
+                    if stage in observed}
     return {s: ctx.config.model_for(s) for s in pipeline_stages}

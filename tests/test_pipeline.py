@@ -23,6 +23,29 @@ def _validated(ctx) -> dict:
     return json.loads(ctx.validated_findings_path.read_text(encoding="utf-8"))
 
 
+def test_report_models_use_codex_call_log_not_stage_defaults(env):
+    from dataclasses import replace
+    from argo.stages.report import scope_models
+
+    ctx = env()
+    ctx.config = replace(ctx.config, runner="codex",
+                         codex_model_chain=["gpt-6.2-sol", "gpt-6-sol"])
+    ctx.run_dir.mkdir(parents=True, exist_ok=True)
+    log = ctx.run_dir / "llm_log.jsonl"
+    log.write_text("\n".join(json.dumps(row) for row in [
+        {"stage": "ingest", "model": "gpt-6-sol"},
+        {"stage": "recon", "model": "gpt-6-sol"},
+        {"stage": "audit", "model": "gpt-6.2-sol"},
+        {"stage": "audit", "model": "gpt-6-sol"},
+        {"stage": "chat", "model": "gpt-6-sol"},
+    ]), encoding="utf-8")
+
+    assert scope_models(ctx) == {
+        "ingest": "gpt-6-sol", "recon": "gpt-6-sol",
+        "audit": "gpt-6.2-sol, gpt-6-sol",
+    }
+
+
 # --------------------------------------------------------------------------- happy path
 def test_full_pipeline_happy(env):
     ctx = env()

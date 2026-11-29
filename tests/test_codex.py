@@ -144,6 +144,33 @@ def test_parse_envelope_tokens_cost_and_error(tmp_path):
     r.ledger.close()
 
 
+def test_parse_envelope_classifies_codex_provider_error_events_only(tmp_path):
+    r = _runner(tmp_path)
+    refusal = "This content was flagged for possible cybersecurity risk."
+    stdout = ('{"type":"item.completed","item":{"type":"command_execution",'
+              '"aggregated_output":"' + refusal + '"}}\n'
+              '{"type":"turn.failed","error":{"message":"' + refusal + '"}}\n')
+    result = r.parse_envelope({"returncode": 1, "text": "", "stdout": stdout,
+                               "stderr": ""}, model="m", prompt_sha256="h",
+                              work_dir=tmp_path)
+    assert result.is_error is True
+    assert result.failure_kind == "moderation_flagged"
+
+    # Target/tool output and even a model-written last message are not provider errors.
+    stdout = ('{"type":"item.completed","item":{"type":"command_execution",'
+              '"aggregated_output":"' + refusal + '"}}\n')
+    result = r.parse_envelope({"returncode": 1, "text": refusal, "stdout": stdout,
+                               "stderr": ""}, model="m", prompt_sha256="h",
+                              work_dir=tmp_path)
+    assert result.failure_kind == "unknown_retryable"
+
+    result = r.parse_envelope({"returncode": 1, "text": "", "stdout": "",
+                               "stderr": "Your workspace is out of credits"}, model="m",
+                              prompt_sha256="h", work_dir=tmp_path)
+    assert result.failure_kind == "credits_exhausted"
+    r.ledger.close()
+
+
 def test_scan_tokens_and_cost_estimate():
     assert _scan_codex_tokens('{"input_tokens": 10, "output_tokens": 7}') == (10, 7)
     assert _scan_codex_tokens("garbage\n{not json}") == (0, 0)

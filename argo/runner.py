@@ -1692,6 +1692,14 @@ class CodexRunner(AgentRunner):
         rc = int(raw.get("returncode", 0) or 0)
         text = raw.get("text") or ""
         stdout = raw.get("stdout", "")
+        # A failed Codex session reports provider errors in `error`/`turn.failed`
+        # JSONL events. The last message may be empty or contain model prose, and
+        # other stdout events can include untrusted target/tool output. Classify
+        # only the CLI's error events and stderr, even when neither matches.
+        failure_kind = None
+        if rc != 0:
+            error_text = f"{_codex_error_events(stdout)} {raw.get('stderr') or ''}"
+            failure_kind = _classify_failure_text(error_text) or "unknown_retryable"
         in_tok, out_tok = _scan_codex_tokens(stdout)
         served_models = _scan_codex_models(stdout)
         served = served_models[0] if len(served_models) == 1 else None
@@ -1706,6 +1714,7 @@ class CodexRunner(AgentRunner):
             num_turns=_count_codex_turns(stdout), session_id=None, stop_reason=f"exit_{rc}",
             is_error=(rc != 0),   # non-zero -> recoverable (the stage globs scratch for partials)
             api_error_status=None, raw=raw, requested_model=model,
+            failure_kind=failure_kind,
             served_model=served, served_models=served_models,
             cost_source="local_unpriced" if local else model_cost_source(effective_model),
         )

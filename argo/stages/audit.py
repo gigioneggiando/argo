@@ -135,9 +135,10 @@ def _choose_findings_file(files: list[Path], expected: str) -> tuple[Path, dict]
     head_is_seed = bool(head.get(_STREAMING_SEED_KEY)) and not head.get("findings")
     if exact and head_path == exact[0] and not head_is_seed:
         return head_path, head
-    model_written = [(f, d) for f, d in parsed if not d.get(_STREAMING_SEED_KEY) and d.get("findings")]
+    model_written = [(f, d) for f, d in parsed
+                     if not d.get(_STREAMING_SEED_KEY) and isinstance(d.get("findings"), list)]
     if model_written:
-        best = max(model_written, key=lambda x: len(x[1].get("findings") or []))
+        best = max(model_written, key=lambda x: len(x[1]["findings"]))
         _log(f"findings written to {best[0].name} instead of {expected}; using it")
         return best
     return head_path, head
@@ -396,7 +397,10 @@ def _audit_one(ctx: RunContext, scope, prompt_path: Path
         _log(f"{slug}: dropped {len(unrecoverable)} unparseable finding(s): {unrecoverable}")
     if coerced:
         _log(f"{slug}: coerced structured fields to strings in {coerced} finding(s)")
-    if not doc.get("findings"):
+    # An explicit, successful empty answer is valid coverage. An untouched seed, a failed
+    # session, a missing findings key, or a nonempty answer whose entries were all dropped is not.
+    explicit_empty = (not partial and raw_doc.get("findings") == [] and not unrecoverable)
+    if not doc.get("findings") and not explicit_empty:
         return slug, None, "no schema-conformant findings after normalization", False
     try:
         validate_findings(doc, ctx.assets_dir)     # final gate on the normalized doc

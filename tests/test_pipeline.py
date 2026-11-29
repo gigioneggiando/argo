@@ -71,6 +71,24 @@ def test_full_pipeline_happy(env):
     assert meta["archetype"] == "web_api_cms"
 
 
+def test_pipeline_completes_when_every_audit_focus_explicitly_finds_nothing(env, make_scenario):
+    """A valid empty review is recorded as coverage, without a finding or draft."""
+    def _empty_foci(scenario_dir: Path) -> None:
+        for path in (scenario_dir / "audit").glob("*.findings.json"):
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            doc["findings"] = []
+            path.write_text(json.dumps(doc), encoding="utf-8")
+
+    fixtures_dir, scenario = make_scenario(_empty_foci, name="empty-audit")
+    ctx = env(scenario=scenario, fixtures_dir=fixtures_dir, research_enabled=False)
+    summary = run_pipeline(ctx, BRIEF, str(REPO))
+    assert Path(summary["report"]).exists()
+    assert _validated(ctx)["findings"] == []
+    assert {p.name for p in ctx.findings_dir.glob("audit_*.json")} == {
+        f"{p.stem}.json" for p in ctx.prompts_out_dir.glob("audit_*.md")}
+    assert not list(ctx.drafts_dir.glob("*.md"))
+
+
 def test_research_stage_on_by_default(env):
     ctx = env()
     run_pipeline(ctx, BRIEF, str(REPO))                 # research on by default

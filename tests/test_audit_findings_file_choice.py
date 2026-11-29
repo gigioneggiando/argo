@@ -45,6 +45,13 @@ def test_model_empty_answer_is_kept(tmp_path):
     assert path == exact and _STREAMING_SEED_KEY not in doc
 
 
+def test_model_empty_answer_under_alternate_name_beats_untouched_seed(tmp_path):
+    seed = _w(tmp_path, EXPECTED, {"findings": [], _STREAMING_SEED_KEY: True})
+    other = _w(tmp_path, "SECURITY_FINDINGS__authz_acl.json", {"findings": []})
+    path, doc = _choose_findings_file([seed, other], EXPECTED)
+    assert path == other and doc["findings"] == []
+
+
 def test_invalid_json_skipped_if_another_parses(tmp_path):
     bad = tmp_path / EXPECTED
     bad.write_text("{broken", encoding="utf-8")

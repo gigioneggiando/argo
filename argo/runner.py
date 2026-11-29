@@ -2753,7 +2753,8 @@ def _expand_codex_model_chain(config: PipelineConfig, ledger: Ledger, name: str)
     for model in models:
         for account, overrides in slots:
             runner = CodexRunner(config.with_overrides(
-                runner=name, codex_model=model, codex_stage_models={}, **overrides), ledger)
+                runner=name, codex_model=model, codex_model_chain=[],
+                codex_stage_models={}, **overrides), ledger)
             component = "api-key" if account == "<api-key>" else _safe_account_component(account)
             runner.account_label = f"{name}:{component}@{model}[{index + 1}]"
             runners.append(runner)

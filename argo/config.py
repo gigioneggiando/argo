@@ -661,6 +661,8 @@ class PipelineConfig:
         if backend == "codex":
             if stage in self.codex_stage_models:
                 return self.codex_stage_models[stage]
+            if self.codex_model_chain:
+                return self.codex_model_chain[0]
             if self.codex_model:
                 return self.codex_model
             return DEFAULT_CODEX_STAGE_MODELS.get(stage, CODEX_BALANCED)

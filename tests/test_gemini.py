@@ -240,7 +240,8 @@ def test_for_smoke_primes_gemini_stage_models_too():
 
 
 def test_gemini_cost_estimate():
-    assert estimate_cost_usd(GEMINI_PRO, 1_000_000, 0) == 2.00
+    assert estimate_cost_usd(GEMINI_PRO, 1_000_000, 0, as_of="2026-11-30") == 2.00
+    assert estimate_cost_usd(GEMINI_PRO, 1_000_000, 0, as_of="2026-12-01") == 4.00
     assert estimate_cost_usd(GEMINI_FLASH_LITE, 0, 1_000_000) == 2.50
 
 

@@ -129,7 +129,8 @@ def test_key_precedence_config_then_argo_env_then_ambient(tmp_path, monkeypatch)
     assert r._api_key() == "argo-env"
     r2, _, _ = _runner(tmp_path, [], mistral_api_key="explicit")
     assert r2._api_key() == "explicit"
-    r.ledger.close(); r2.ledger.close()
+    r.ledger.close()
+    r2.ledger.close()
 
 
 # ------------------------------------------------------------------------------ dispatcher policy
@@ -331,6 +332,24 @@ def test_tool_call_cap(tmp_path, dirs):
     with pytest.raises(RunnerError) as ei:
         _invoke(r, repo, work)
     assert ei.value.failure_kind == "turn_limit_exceeded"
+    assert ei.value.partial_result is not None
+    assert ei.value.partial_result.input_tokens == 300
+    r.ledger.close()
+
+
+def test_tool_call_cap_ledgers_consumed_usage(tmp_path, dirs):
+    repo, work, _ = dirs
+    replies = [_reply(calls=[("grep", {"pattern": f"p{i}"})], model="mistral-large-4")
+               for i in range(3)]
+    r, _, _ = _runner(tmp_path, replies, session_max_turns=3)
+    with pytest.raises(RunnerError, match="tool-call cap"):
+        r.run(prompt="audit this", run_dir=tmp_path, work_dir=work, model="mistral-large-4",
+              stage="audit", run_id="R", repo_dir=repo, label="x")
+    rows = [json.loads(line) for line in (tmp_path / "llm_log.jsonl").read_text().splitlines()]
+    assert rows[-1]["failure_kind"] == "turn_limit_exceeded"
+    assert rows[-1]["input_tokens"] == 300
+    assert rows[-1]["output_tokens"] == 30
+    assert r.ledger.run_budget_spent("R") > 0
     r.ledger.close()
 
 
@@ -368,7 +387,7 @@ def test_full_session_through_agentrunner_run_logs_and_checks_repo(tmp_path, dir
     res = r.run(prompt="p", run_dir=tmp_path, work_dir=work, model="mistral-medium-latest",
                 stage="audit", run_id="R", repo_dir=repo, label="x")
     assert res.text == "Generated files: out.md" and (work / "out.md").exists()
-    rows = [json.loads(l) for l in (tmp_path / "llm_log.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in (tmp_path / "llm_log.jsonl").read_text().splitlines()]
     assert rows[-1]["backend"] == "mistral-api" and rows[-1]["input_tokens"] == 200
     r.ledger.close()
 

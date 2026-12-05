@@ -36,6 +36,7 @@ import httpx
 from .api_tools import MAX_TOOL_RESULT_CHARS, Toolbox, ToolError  # noqa: F401
 from .config import MISTRAL_API_BASE_URL, PipelineConfig, estimate_cost_usd, model_cost_source
 from .ledger import Ledger
+from .rendering import sha256_text
 from .runner import AgentRunner, LLMResult, RunnerCancelled, RunnerError, _redact_secrets
 
 DEFAULT_MAX_TURNS = 150
@@ -214,6 +215,14 @@ class MistralApiRunner(AgentRunner):
         served: list[str] = []
         last_sig, repeats = None, 0
         text, stop = "", "end_turn"
+        def partial_result() -> LLMResult:
+            return self.parse_envelope(
+                {"_backend": "mistral-api", "text": text, "stop_reason": stop,
+                 "turns": turns, "tool_calls": tool_calls_n, "input_tokens": in_tok,
+                 "output_tokens": out_tok, "served_models": served,
+                 "elided_tool_results": elided, "events": str(events)},
+                model=model, prompt_sha256=sha256_text(prompt), work_dir=work_dir)
+
         with open(events, "a", encoding="utf-8") as ev:
             def log(obj):
                 ev.write(self._scrub(json.dumps(obj, ensure_ascii=False)) + "\n")
@@ -222,9 +231,14 @@ class MistralApiRunner(AgentRunner):
             while True:
                 ctx = f"stage={stage}, label={label}, turn={turns + 1}"
                 elided += self._fit_context(messages)
-                data = self._chat({"model": model, "messages": messages, "tools": tools,
-                                   "tool_choice": "auto", "parallel_tool_calls": True},
-                                  deadline=deadline, ctx=ctx)
+                try:
+                    data = self._chat({"model": model, "messages": messages, "tools": tools,
+                                       "tool_choice": "auto", "parallel_tool_calls": True},
+                                      deadline=deadline, ctx=ctx)
+                except RunnerError as exc:
+                    if turns and exc.partial_result is None:
+                        exc.partial_result = partial_result()
+                    raise
                 turns += 1
                 usage = data.get("usage") or {}
                 in_tok += int(usage.get("prompt_tokens") or 0)
@@ -262,7 +276,7 @@ class MistralApiRunner(AgentRunner):
                         raise RunnerError(
                             f"mistral-api tool loop: {name} called {repeats}x with identical "
                             f"arguments ({ctx}); events: {events}", retryable=True,
-                            failure_kind="tool_loop")
+                            failure_kind="tool_loop", partial_result=partial_result())
                     self._activity(f"{name} {raw_args if isinstance(raw_args, str) else json.dumps(raw_args)}")
                     try:
                         args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
@@ -281,7 +295,8 @@ class MistralApiRunner(AgentRunner):
                 if tool_calls_n >= max_turns:
                     raise RunnerError(
                         f"mistral-api session hit the tool-call cap ({max_turns}) ({ctx}); "
-                        f"events: {events}", retryable=False, failure_kind="turn_limit_exceeded")
+                        f"events: {events}", retryable=False, failure_kind="turn_limit_exceeded",
+                        partial_result=partial_result())
         return {"_backend": "mistral-api", "text": text, "stop_reason": stop, "turns": turns,
                 "tool_calls": tool_calls_n, "input_tokens": in_tok, "output_tokens": out_tok,
                 "served_models": served, "elided_tool_results": elided, "events": str(events)}

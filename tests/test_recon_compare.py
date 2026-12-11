@@ -125,13 +125,39 @@ def test_compare_warns_on_confounds_and_applies_global_diff_cap(tmp_path):
     assert {change["change"] for change in result["changes"]} >= {"modified", "added"}
 
 
+def test_compare_flags_different_capped_audit_focuses(tmp_path):
+    baseline = _minimal_run(tmp_path, "baseline")
+    candidate = _minimal_run(tmp_path, "candidate")
+    (baseline / "prompts" / "audit_parser.md").write_text("Parser focus\n", encoding="utf-8")
+    (candidate / "prompts" / "audit_cli.md").write_text("CLI focus\n", encoding="utf-8")
+    for run in (baseline, candidate):
+        (run / "config.json").write_text(json.dumps({"max_focuses": 1}), encoding="utf-8")
+
+    result = compare_recon(baseline, candidate)
+    assert result["same_repo_commit"] is True
+    assert result["same_non_index_inputs"] is True
+    assert result["same_selected_focuses"] is False
+    assert result["baseline"]["audit_focus_selection"]["selected"] == ["audit_main"]
+    assert result["candidate"]["audit_focus_selection"]["selected"] == ["audit_cli"]
+    assert any("different slices" in warning for warning in result["warnings"])
+
+    (baseline / "config.json").write_text(json.dumps({"max_focuses": None}), encoding="utf-8")
+    (candidate / "config.json").write_text(json.dumps({"max_focuses": None}), encoding="utf-8")
+    full = compare_recon(baseline, candidate)
+    assert full["same_selected_focuses"] is False
+    assert not any("different slices" in warning for warning in full["warnings"])
+
+
 def test_compare_legacy_inputs_and_missing_backend_are_not_claimed_equivalent(tmp_path):
     baseline = _minimal_run(tmp_path, "baseline", inputs=False, backend="")
     candidate = _minimal_run(tmp_path, "candidate")
     result = compare_recon(baseline, candidate)
     assert result["same_non_index_inputs"] is None
+    assert result["same_selected_focuses"] is None
     assert any("Legacy run" in warning for warning in result["warnings"])
     assert any("backend/model" in warning for warning in result["warnings"])
+    assert any("selected audit focuses cannot be established" in warning
+               for warning in result["warnings"])
 
 
 @pytest.mark.parametrize("damage", ["profile", "prompts", "oversized"])

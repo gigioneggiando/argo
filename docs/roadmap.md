@@ -234,10 +234,13 @@ Goal: raise recall/quality with cheap, structured context; surface it in the UI.
       Deep CPG/PDG/CFG remains deferred.
 - [ ] _Measure_ the index's impact with repeated matched pairs (see prompt-synthesis.md).
       The offline comparison engine and `--no-vuln-index` ablation switch are implemented. One
-      fixed-commit, fixed-model full-audit pair has completed; its reviewed issue coverage was the
-      same in both variants. This pilot is insufficient to estimate an index effect. Further pairs
-      need repeated trials, explicit cost approval, and issue-level adjudication; automatic
-      CWE/file/line proximity matches are screening signals only.
+      fixed-commit, fixed-model full-audit pair and two replication pairs have completed. Reviewed
+      issue coverage was 3/6 in both variants of the first two pairs; the third covered 3/6 with
+      the index and 4/6 without it. Three stochastic pairs are insufficient to estimate an index
+      effect. The next quality pairs should audit every recon focus, or explicitly verify that
+      capped focus selections cover the same area; `compare-recon` now flags differing selected
+      names. They need repeated trials, explicit cost approval, and issue-level adjudication;
+      automatic CWE/file/line proximity matches are screening signals only.
 
 ### Phase 5 — Advanced / experimental (gated by demand + measured ROI)
 - [x] **Multi-backend runners — DONE.** `CodexRunner` (`runner=codex`) runs the Codex CLI for

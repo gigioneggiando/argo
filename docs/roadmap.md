@@ -234,13 +234,17 @@ Goal: raise recall/quality with cheap, structured context; surface it in the UI.
       Deep CPG/PDG/CFG remains deferred.
 - [ ] _Measure_ the index's impact with repeated matched pairs (see prompt-synthesis.md).
       The offline comparison engine and `--no-vuln-index` ablation switch are implemented. One
-      fixed-commit, fixed-model full-audit pair and two replication pairs have completed. Reviewed
-      issue coverage was 3/6 in both variants of the first two pairs; the third covered 3/6 with
-      the index and 4/6 without it. Three stochastic pairs are insufficient to estimate an index
-      effect. The next quality pairs should audit every recon focus, or explicitly verify that
-      capped focus selections cover the same area; `compare-recon` now flags differing selected
-      names. They need repeated trials, explicit cost approval, and issue-level adjudication;
-      automatic CWE/file/line proximity matches are screening signals only.
+      fixed-commit, fixed-model full-audit pair and three replication pairs have completed. The
+      first three pairs used a single recon-selected focus per variant and covered 3/6, 3/6,
+      then 3/6 on versus 4/6 off after issue review; focus truncation confounds them. The new
+      all-focus pair covered 5/6 in both variants, with the KV offset-overflow issue missed by
+      both. This single all-focus pair does not establish an index effect. Further trials need
+      explicit cost approval and issue-level adjudication; automatic CWE/file/line proximity
+      matches are screening signals only. `compare-recon` flags differing selected focus names.
+      Offline review of the missed KV overflow shows that recon assigned the source site (and
+      index-on explicitly mentioned unsigned wrap), while audit candidates bundled it into
+      generic bounds claims without a separate arithmetic proof. Check held-out non-GGUF
+      overflow cases before changing prompts around this known label.
 
 ### Phase 5 — Advanced / experimental (gated by demand + measured ROI)
 - [x] **Multi-backend runners — DONE.** `CodexRunner` (`runner=codex`) runs the Codex CLI for

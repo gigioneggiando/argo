@@ -54,6 +54,8 @@ def aggregate_reports(reports: Iterable[dict]) -> dict:
         for case in _valid_cases(report):
             key = str(case.get("archetype") or "other")
             row = dict(case)
+            row["score_basis"] = case.get("score_basis", report.get("score_basis",
+                                                                  "cwe_file_line_proximity"))
             row["catalog_version"] = provenance.get("catalog_snapshot", {}).get("version")
             row["stage_models"] = provenance.get("stage_models", {})
             groups.setdefault(key, []).append(row)
@@ -74,6 +76,7 @@ def aggregate_reports(reports: Iterable[dict]) -> dict:
                 "cost_mean_usd": round(statistics.mean(costs), 6),
             },
             "valid_trials": len(cases),
+            "score_bases": sorted({c["score_basis"] for c in cases}),
             "catalog_versions": sorted({c["catalog_version"] for c in cases if c.get("catalog_version")}),
         }
     return out
@@ -95,8 +98,12 @@ def evidence_for(fingerprint: dict[str, Any], knowledge: dict | None) -> dict:
     if not group:
         return {"target_class": target_class, "sample_count": 0, "confidence": "none",
                 "basis": "deterministic fingerprint only", "metrics": {}}
+    score_bases = group.get("score_bases", ["cwe_file_line_proximity"])
     return {"target_class": target_class, "sample_count": int(group.get("sample_count", 0)),
-            "confidence": group.get("confidence", "low"), "basis": "labeled benchmark trials",
+            "confidence": group.get("confidence", "low"),
+            "basis": "labeled benchmark proximity trials" if score_bases == ["cwe_file_line_proximity"]
+                     else "labeled benchmark trials with mixed score bases",
+            "score_bases": score_bases,
             "metrics": group.get("metrics", {}),
             "catalog_versions": group.get("catalog_versions", [])}
 

@@ -1706,6 +1706,38 @@ def bench_validate(suite: Path = typer.Option(..., "--suite", exists=True, file_
         raise typer.Exit(code=2)
 
 
+@app.command("bench-adjudicate")
+def bench_adjudicate(
+    findings: Path = typer.Option(..., "--findings", exists=True, file_okay=True, dir_okay=False,
+                                  help="validated_findings.json from a completed run"),
+    expected: Path = typer.Option(..., "--expected", exists=True, file_okay=True, dir_okay=False,
+                                  help="frozen expected_findings.json"),
+    review: Path = typer.Option(..., "--review", exists=True, file_okay=True, dir_okay=False,
+                                help="manual review JSON with matches and missed labels"),
+    output: Optional[Path] = typer.Option(None, "--output", help="optional result JSON path"),
+):
+    """Score manually reviewed issue coverage offline; candidate precision stays unknown."""
+    from .benchmark import adjudicate_run
+    try:
+        run = json.loads(findings.read_text(encoding="utf-8-sig"))
+        labels = json.loads(expected.read_text(encoding="utf-8-sig"))
+        judgment = json.loads(review.read_text(encoding="utf-8-sig"))
+        if not isinstance(run, dict) or not isinstance(run.get("findings"), list):
+            raise ValueError("findings file requires a findings list")
+        if not isinstance(run.get("run_id"), str) or not run["run_id"]:
+            raise ValueError("findings file requires a run_id")
+        if not isinstance(labels, list):
+            raise ValueError("expected file requires a list")
+        if judgment.get("run_id") != run.get("run_id"):
+            raise ValueError("review run_id must equal findings run_id")
+        result = {"run_id": run["run_id"], **adjudicate_run(run["findings"], labels, judgment)}
+        if output is not None:
+            output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    _emit(result)
+
+
 @app.command(name="bench-cross")
 def bench_cross(
     suite: Path = typer.Option(..., "--suite", exists=True, file_okay=False,

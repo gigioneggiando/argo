@@ -97,6 +97,9 @@ def test_quality_report_pairs_accept_rate_and_recall(tmp_path):
     assert rep["headline"]["real_world_accept_rate"] == 0.5
     assert rep["headline"]["real_world_n"] == 2
     assert rep["headline"]["benchmark_recall"] == 0.8
+    assert rep["headline"]["benchmark_recall_basis"] == "cwe_file_line_proximity"
+    assert rep["benchmark"]["score_basis"] == "cwe_file_line_proximity"
+    assert "not reviewed issue coverage" in rep["note"]
     # write_quality persists quality.json next to the benchmark
     out = write_quality(led, tmp_path, program_name="acme")
     assert (tmp_path / "quality.json").exists() and out["benchmark"]["recall"] == 0.8

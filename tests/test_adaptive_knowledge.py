@@ -44,4 +44,6 @@ def test_benchmark_knowledge_ignores_invalid_trials_and_exposes_low_confidence()
           "verification": {}}
     ev = evidence_for(fp, knowledge)
     assert ev["target_class"] == "native_parser" and ev["confidence"] == "low"
+    assert ev["score_bases"] == ["cwe_file_line_proximity"]
+    assert ev["basis"] == "labeled benchmark proximity trials"
 

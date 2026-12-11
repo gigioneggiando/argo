@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from argo.benchmark import (_aggregate_cross_backend, _cheap_tier, ab_compare, compare_backends,
-                            load_suite, run_suite, score_run)
+from argo.benchmark import (_aggregate_cross_backend, _cheap_tier, ab_compare, adjudicate_run,
+                            compare_backends, load_suite, run_suite, score_run)
 
 SUITE = Path(__file__).resolve().parent.parent / "benchmarks"
 CORPORA = SUITE / "corpora"
@@ -32,6 +32,7 @@ _E = [
 
 def test_score_perfect():
     s = score_run(_F, _E)
+    assert s["score_basis"] == "cwe_file_line_proximity"
     assert (s["tp"], s["fp"], s["fn"]) == (3, 0, 0)
     assert s["precision"] == 1.0 and s["recall"] == 1.0 and s["f1"] == 1.0
 
@@ -114,6 +115,70 @@ def test_score_line_tolerance():
                 "line_tolerance": 1000}]
     assert score_run(f, e_tight)["tp"] == 0     # 200 is >10 from 42
     assert score_run(f, e_loose)["tp"] == 1
+
+
+def test_score_line_range_must_overlap_expected_location():
+    expected = [{"label": "dequant", "cwe": "CWE-787", "file": "gguflib.c",
+                 "line": 825, "line_tolerance": 40}]
+    distant = [{"id": "X", "cwe": "CWE-787", "affected": ["gguflib.c:225-240"]}]
+    nearby = [{"id": "Y", "cwe": "CWE-787", "affected": ["gguflib.c:800-810"]}]
+    no_line = [{"id": "Z", "cwe": "CWE-787", "affected": ["gguflib.c"]}]
+    assert score_run(distant, expected)["tp"] == 0
+    assert score_run(nearby, expected)["tp"] == 1
+    assert score_run(no_line, expected)["tp"] == 0
+
+
+def test_adjudication_can_reject_nearby_wrong_mechanism():
+    findings = [{"id": "KEY-READ", "cwe": "CWE-125", "affected": ["gguflib.c:191"]},
+                {"id": "DATA-RANGE", "cwe": "CWE-125", "affected": ["gguflib.c:294"]}]
+    expected = [{"label": "KV offset wrap", "cwe": "CWE-190", "aliases": ["CWE-125"],
+                 "file": "gguflib.c", "line": 191, "line_tolerance": 40},
+                {"label": "tensor data range", "cwe": "CWE-125", "file": "gguflib.c",
+                 "line": 294, "line_tolerance": 40}]
+    assert score_run(findings, expected)["tp"] == 2  # proximity overcounts the first label
+    result = adjudicate_run(findings, expected, {
+        "matches": [{"label": "tensor data range", "finding_id": "DATA-RANGE"}],
+        "missed": ["KV offset wrap"],
+    })
+    assert result["issue_coverage"] == 0.5
+    assert result["unmatched_candidate_ids"] == ["KEY-READ"]
+    assert result["candidate_precision"] is None
+    assert result["score_basis"] == "human_issue_adjudication"
+
+
+def test_adjudication_rejects_incomplete_or_unknown_review():
+    findings = [{"id": "A"}]
+    expected = [{"label": "one"}, {"label": "two"}]
+    with pytest.raises(ValueError, match="every vulnerability label"):
+        adjudicate_run(findings, expected, {"matches": [{"label": "one", "finding_id": "A"}],
+                                           "missed": []})
+    with pytest.raises(ValueError, match="existing finding IDs"):
+        adjudicate_run(findings, expected, {"matches": [{"label": "one", "finding_id": "B"}],
+                                           "missed": ["two"]})
+
+
+def test_bench_adjudicate_cli_checks_run_identity(tmp_path):
+    from typer.testing import CliRunner
+    from argo.cli import app
+
+    findings = tmp_path / "validated_findings.json"
+    expected = tmp_path / "expected_findings.json"
+    review = tmp_path / "review.json"
+    output = tmp_path / "result.json"
+    findings.write_text(json.dumps({"run_id": "run-a", "findings": [{"id": "F1"}]}), encoding="utf-8")
+    expected.write_text(json.dumps([{"label": "issue"}]), encoding="utf-8")
+    review.write_text(json.dumps({"run_id": "run-b", "matches": [{"label": "issue",
+                                                             "finding_id": "F1"}], "missed": []}),
+                      encoding="utf-8")
+    runner = CliRunner()
+    args = ["bench-adjudicate", "--findings", str(findings), "--expected", str(expected),
+            "--review", str(review), "--output", str(output)]
+    bad = runner.invoke(app, args)
+    assert bad.exit_code != 0 and not output.exists()
+    review.write_text(review.read_text(encoding="utf-8").replace("run-b", "run-a"), encoding="utf-8")
+    good = runner.invoke(app, args)
+    assert good.exit_code == 0, good.output
+    assert json.loads(output.read_text(encoding="utf-8"))["issue_coverage"] == 1.0
 
 
 def _chmod_writable(root: Path) -> None:

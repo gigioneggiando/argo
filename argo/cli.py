@@ -366,8 +366,8 @@ MaxFocusesOpt = typer.Option(
     None, "--max-focuses",
     help="cap the audit fan-out to the first N of the focus areas recon planned (ordered by slug, "
          "so the choice is content-blind); the skipped focuses are logged, never dropped silently. "
-         "Use it to hold the audited surface constant across targets when finding counts have to be "
-         "comparable between them. --smoke pins it to 1 regardless.")
+         "Different recon outputs can select different audited areas at the same cap; check "
+         "compare-recon before treating capped quality runs as matched. --smoke pins it to 1.")
 RunsDirOpt = typer.Option(Path("runs"), "--runs-dir", help="root dir for run artifacts")
 AttributionOpt = typer.Option(True, "--attribution/--no-attribution",
     help="append a 'Produced by Argo' provenance footer to REPORT.md / drafts / fix report "

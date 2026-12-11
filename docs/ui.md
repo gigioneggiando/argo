@@ -107,10 +107,10 @@ Mono remain self-hosted so the local application stays offline-safe.
 - **Costs** (`#/costs`) — observed economics from the ledger: average cost per run, by-model
   ($/call and $/1k output tokens), by-stage (where the money goes), recent runs, and the cheapest
   model. Real per-call costs (mock runs are $0). From `GET /costs`.
-- **Benchmarks** (`#/benchmark`) — findings quality (precision / recall / F1) against labeled
-  suites, sliced by archetype and CWE, plus per-case missed/spurious and optional patch quality +
+- **Benchmarks** (`#/benchmark`) — automatic CWE/file/line proximity scores against labeled
+  suites, sliced by archetype and CWE, plus per-case missed/unmatched candidates and optional patch quality +
   A/B. A **Real-world quality (A2)** card pairs the triager **accept-rate** (from `GET /quality`,
-  fed by `argo feedback`) with benchmark recall — shown only once feedback exists. Two further
+  fed by `argo feedback`) with benchmark proximity recall — shown only once feedback exists. Two further
   cards, shown when their report exists: **Cross-backend comparison** (cost/latency/P/R/F1 per
   backend, from `argo bench-cross` / `GET /benchmark/cross`) and **Refusal-rate probe**
   (`refusal_flag_rate`/`refusal_recovery_rate` per backend, from `argo refusal-probe` /

@@ -78,6 +78,35 @@ def test_guard_still_detects_repeated_identical_file_change():
     assert reasons[-1] and g.kind == "tool_loop"
 
 
+def test_guard_allows_incremental_updates_to_one_scratch_file(tmp_path):
+    g = _CodexSessionGuard(max_turns=None, work_dir=tmp_path)
+    output = tmp_path / "SECURITY_FINDINGS.json"
+    event = json.dumps({"type": "item.completed", "item": {
+        "type": "file_change", "status": "completed",
+        "changes": [{"path": str(output), "kind": "update"}]}})
+    for i in range(_CODEX_LOOP_REPEAT + 2):
+        output.write_text(json.dumps({"findings": list(range(i + 1))}), encoding="utf-8")
+        assert g(event) is None
+    assert g.kind is None
+    reasons = [g(event) for _ in range(_CODEX_LOOP_REPEAT - 1)]
+    assert reasons[-1] and g.kind == "tool_loop"
+
+
+def test_guard_does_not_read_file_change_outside_scratch(tmp_path):
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    outside = tmp_path / "outside.json"
+    outside.write_text("first", encoding="utf-8")
+    g = _CodexSessionGuard(max_turns=None, work_dir=scratch)
+    event = json.dumps({"type": "item.completed", "item": {
+        "type": "file_change", "status": "completed",
+        "changes": [{"path": str(outside), "kind": "update"}]}})
+    for i in range(_CODEX_LOOP_REPEAT):
+        outside.write_text(str(i), encoding="utf-8")
+        reason = g(event)
+    assert reason and g.kind == "tool_loop"
+
+
 def test_guard_detects_failure_streak():
     g = _CodexSessionGuard(max_turns=None)
     reasons = [g(_cmd_event(f"cmd {i}", exit_code=1, output=f"bwrap: denied {i}"))

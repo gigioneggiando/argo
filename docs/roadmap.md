@@ -232,9 +232,12 @@ Goal: raise recall/quality with cheap, structured context; surface it in the UI.
       the result as syntactic evidence only. It cannot establish deployment/configuration or other
       operational preconditions; keep those open unless the source or supplied scope proves them.
       Deep CPG/PDG/CFG remains deferred.
-- [ ] _Measure_ the index's impact with repeated matched dry-run pairs (see prompt-synthesis.md).
-      The offline comparison engine and `--no-vuln-index` ablation switch are implemented; the
-      actual fixed-commit/model/budget experiment and downstream quality measurement remain pending.
+- [ ] _Measure_ the index's impact with repeated matched pairs (see prompt-synthesis.md).
+      The offline comparison engine and `--no-vuln-index` ablation switch are implemented. One
+      fixed-commit, fixed-model full-audit pair has completed; its reviewed issue coverage was the
+      same in both variants. This pilot is insufficient to estimate an index effect. Further pairs
+      need repeated trials, explicit cost approval, and issue-level adjudication; automatic
+      CWE/file/line proximity matches are screening signals only.
 
 ### Phase 5 — Advanced / experimental (gated by demand + measured ROI)
 - [x] **Multi-backend runners — DONE.** `CodexRunner` (`runner=codex`) runs the Codex CLI for
@@ -462,10 +465,10 @@ the chat depth block (B) next; the run-infra block (C) is low-value for a local 
   the Fleece registry of confirmed findings is the natural source of labels).
 - **Feasibility: high; the engine seam already exists.** `benchmark.load_suite(suite_dir)` globs every
   `<case>/case.json` + `expected_findings.json`, so the harness already runs an **unlimited** number of
-  labeled cases and slices precision/recall/F1 by archetype and CWE (`run_suite`, `_aggregate`,
-  `score_run`). The remaining gap is **labeled data**, not code: the repository currently carries five
-  frozen real cases plus the offline `acme-widgets` mock; reaching the planned 10–20 case tranche still
-  requires additional ground-truth review and licensing/permission checks.
+  labeled cases and slices automatic proximity precision/recall/F1 by archetype and CWE (`run_suite`,
+  `_aggregate`, `score_run`). The repository carries 19 frozen real cases plus the offline
+  `acme-widgets` mock; further expansion requires ground-truth and scope review. Issue-level
+  coverage needs the separate human adjudication step.
 - **Files:** `benchmarks/<new-case>/` (data — the bulk of the work); `argo/benchmark.py` (small
   additions); `argo/models.py` (none); `benchmarks/README.md` (document the corpus convention).
 - **Implementation:**
@@ -482,7 +485,8 @@ the chat depth block (B) next; the run-infra block (C) is low-value for a local 
   quality must be measured" — worth a `kind: "safe"` negative-label convention (already honored by
   `score_run`) to catch over-reporting, but a full label-QA metric is over-engineering now.
 - **Risk:** real runs cost money and are non-deterministic — report cost-per-case and run N≥3 for
-  variance. Keep labels exhaustive (the scorer treats unmatched reported findings as FP).
+  variance. The proximity scorer historically names unmatched candidates `fp`; that is a true
+  false-positive count only when labels are exhaustive and candidate validity has been reviewed.
 
 #### A2 — Real triager accept-rate (the real-world precision signal) — effort **M** · paper value **High** — ✅ DONE
 - **Shipped:** `findings_ledger` gains `triager_accepted/feedback/ts` (auto-migrated on open);

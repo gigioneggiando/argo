@@ -42,6 +42,7 @@ used by the pipeline; they do not start a model session.
 | `resume` | any | continue a `pipeline`/`run` invocation that stopped partway (crash, Ctrl+C, a backend rate limit, a session timeout) from wherever it left off — no re-ingest, no re-paying for already-completed stages. See "Recovering a stopped run" below |
 | `fix` | 6 (opt-in) | propose + **verify** a patch per confirmed finding (applies? compiles? no new errors?); never touches the target |
 | `bench` | 7 | score a labeled suite — findings precision/recall/F1 by archetype + CWE (+ optional A/B and patch quality) |
+| `bench-adjudicate` | 7 | offline issue coverage from an explicit human review; checks every label and leaves candidate precision unknown |
 | `bench-cross` | 7 | run the same suite once **per backend** (Claude/Codex/Gemini) and report cost/latency/precision/recall/F1 side by side — N-way, distinct from `bench --ab-audit-model`'s same-backend 2-way delta |
 | `refusal-probe` | 7 | measure how often each backend's own safety classifier false-positives on a legitimate, authorized audit prompt (`refusal_flag_rate`), and how often a same-backend neutral-register retry recovers it (`refusal_recovery_rate`) |
 | `serve` | — | run the HTTP API + web UI |

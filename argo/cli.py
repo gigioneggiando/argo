@@ -259,7 +259,7 @@ RunnerOpt = typer.Option("headless", "--runner",
 CodexModelOpt = typer.Option(None, "--codex-model",
                              help="(runner=codex) global model ID, e.g. gpt-6.1-sol; "
                                   "--stage-model overrides it per stage. Omit to use Argo's "
-                                  "built-in stage defaults")
+                                  "built-in stage defaults or the local provider's default with --codex-oss")
 CodexModelChainOpt = typer.Option(None, "--codex-model-chain",
                              help="(runner=codex) comma-separated model de-escalation chain, "
                                   "strongest first, e.g. 'gpt-6-astra,gpt-6.1-sol,gpt-5.6-sol'. On a "

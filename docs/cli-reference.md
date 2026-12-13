@@ -193,7 +193,7 @@ The one hard boundary: a run that stopped **before ingest finished** (no usable
 | `--mistral-api-model ID` | `mistral-large-4` | (`--runner mistral-api`) model for every stage; `--stage-model STAGE=ID` overrides one stage. |
 | `--mistral-vibe-model ALIAS` | `mistral-medium-3.5` | (`--runner mistral-vibe`) Vibe model alias for every stage; needs the `vibe` CLI (`uv tool install mistral-vibe`) and the explicitly selected auth mechanism below. |
 | `--mistral-vibe-auth {key\|stored}` | `key` | Vibe auth mechanism: legacy key precedence, or Vibe's native saved OS-keyring credentials after manual browser login. Stored mode strips API-key overrides from the child and never falls back to key mode. The isolated runtime home remains Argo-managed. Resume retains the saved mode; no `auto` or arbitrary profile path. See [backends.md](backends.md#mistral-vibe-specifics-runner--mistral-vibe). |
-| `--codex-model MODEL` | -- | (runner=codex) global model ID (e.g. `gpt-6.1-sol`); explicit `--stage-model` overrides it for that stage. Omit to use Argo's built-in stage defaults. |
+| `--codex-model MODEL` | — | (runner=codex) global model ID (e.g. `gpt-6.1-sol`); explicit `--stage-model` overrides it for that stage. Omit for Argo's built-in stage defaults, or the local provider's default with `--codex-oss`. |
 | `--codex-oss` | off | (runner=codex) use the open-source provider (`--oss`) |
 | `--codex-local-provider {ollama\|lmstudio}` | — | (runner=codex --codex-oss) which local provider |
 | `--codex-context-window N` | none | (runner=codex) local server's real context window; Codex then auto-compacts at 80% |

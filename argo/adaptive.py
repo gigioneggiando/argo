@@ -38,7 +38,7 @@ def _strong_model(backend: str, config: PipelineConfig, stage: str) -> str | Non
     if backend == "headless":
         return OPUS
     if backend == "codex":
-        return CODEX_TOP
+        return None if config.codex_oss else CODEX_TOP
     if backend == "gemini":
         return GEMINI_ARGON
     if backend == "mistral-api":

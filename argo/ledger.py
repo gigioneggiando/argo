@@ -144,7 +144,7 @@ class Ledger:
         *,
         run_id: str,
         stage: str,
-        model: str,
+        model: str | None,
         prompt_sha256: str,
         input_tokens: int = 0,
         output_tokens: int = 0,
@@ -176,7 +176,8 @@ class Ledger:
                     requested_model, served_model, served_models, cost_source, model_mismatch, effort,
                     metadata_json, accounting_id, unknown_reserved_usd)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (_now(), run_id, stage, model, prompt_sha256, input_tokens, output_tokens,
+                (_now(), run_id, stage, model or "(CLI default)", prompt_sha256,
+                 input_tokens, output_tokens,
                  cost_usd, num_turns, session_id, stop_reason, duration_ms, failure_kind, label,
                  requested_model or model, served_model,
                  json.dumps(list(served_models), separators=(",", ":")), cost_source,

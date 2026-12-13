@@ -580,7 +580,7 @@ class AgentRunner(ABC):
         prompt: str,
         run_dir: Path,
         work_dir: Path,
-        model: str,
+        model: str | None,
         stage: str,
         run_id: str,
         repo_dir: Path | None = None,
@@ -620,7 +620,7 @@ class AgentRunner(ABC):
         prompt: str,
         run_dir: Path,
         work_dir: Path,
-        model: str,
+        model: str | None,
         stage: str,
         run_id: str,
         repo_dir: Path | None = None,
@@ -750,7 +750,7 @@ class AgentRunner(ABC):
             failure_kind = result.failure_kind or _classify_failure_text(classify_text)
             if failure_kind is None and result.api_error_status and "429" in str(result.api_error_status):
                 failure_kind = "rate_limited"
-        model_mismatch = bool(result.served_model and result.served_model != model)
+        model_mismatch = bool(model and result.served_model and result.served_model != model)
         if model_mismatch and self.config.runner == "deepseek-api":
             from .deepseek_api import equivalent_model
             model_mismatch = not equivalent_model(model, result.served_model)
@@ -1560,6 +1560,11 @@ class CodexRunner(AgentRunner):
             if self.config.codex_local_provider:
                 cmd += ["--local-provider", self.config.codex_local_provider]
         if model:
+            # Windows can interpret batch-launcher arguments as shell syntax.
+            if Path(cmd[0]).suffix.lower() in {".cmd", ".bat"} and not re.fullmatch(
+                    r"[A-Za-z0-9][A-Za-z0-9._:/@+-]*", model):
+                raise RunnerError("Codex batch launchers require a plain model ID",
+                                  failure_kind="invalid_request")
             cmd += ["-m", model]
         if self.config.codex_daybreak:
             cmd += ["-c", "daybreak=true"]
@@ -1685,7 +1690,7 @@ class CodexRunner(AgentRunner):
         return {"_backend": "codex", "returncode": proc.returncode, "text": text,
                 "stdout": stdout, "stderr": stderr[-2000:]}
 
-    def parse_envelope(self, raw: dict, *, model: str, prompt_sha256: str,
+    def parse_envelope(self, raw: dict, *, model: str | None, prompt_sha256: str,
                        work_dir: Path) -> LLMResult:
         rc = int(raw.get("returncode", 0) or 0)
         text = raw.get("text") or ""
@@ -1706,7 +1711,8 @@ class CodexRunner(AgentRunner):
         # the same model ID (e.g. deepseek-flash) must not lend it a cloud price.
         local = bool(self.config.codex_oss)
         return LLMResult(
-            text=text, model=model, prompt_sha256=prompt_sha256, work_dir=work_dir,
+            text=text, model=model or served or "(CLI default)",
+            prompt_sha256=prompt_sha256, work_dir=work_dir,
             input_tokens=in_tok, output_tokens=out_tok,
             cost_usd=0.0 if local else estimate_cost_usd(effective_model, in_tok, out_tok),
             num_turns=_count_codex_turns(stdout), session_id=None, stop_reason=f"exit_{rc}",

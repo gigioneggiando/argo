@@ -38,7 +38,7 @@ GEMINI_CHEAP = "gemini-3.1-flash-lite"
 
 # --- Model IDs (Codex CLI backend). Used by the stage defaults, calibrated() and benchmarks.
 # model_for() resolves per-stage and global overrides before the runner passes the selected ID
-# to the CLI; an omitted codex_model uses DEFAULT_CODEX_STAGE_MODELS.
+# to the CLI; cloud sessions with no override use DEFAULT_CODEX_STAGE_MODELS.
 CODEX_TOP = "gpt-6-astra"
 CODEX_BALANCED = "gpt-6.1-sol"
 CODEX_CHEAP = "gpt-6-luna"
@@ -653,7 +653,7 @@ class PipelineConfig:
                 f"deepseek_api_max_tokens + {DEEPSEEK_CONTEXT_MARGIN} margin must stay below "
                 "deepseek_api_context_window (the output is reserved inside the context)")
 
-    def model_for(self, stage: str) -> str:
+    def model_for(self, stage: str) -> str | None:
         backend = self.stage_runners.get(stage, self.runner)
         if backend == "codex":
             if stage in self.codex_stage_models:
@@ -662,6 +662,9 @@ class PipelineConfig:
                 return self.codex_model_chain[0]
             if self.codex_model:
                 return self.codex_model
+            if self.codex_oss:
+                # Let Codex select the local provider's model when none was pinned.
+                return None
             return DEFAULT_CODEX_STAGE_MODELS.get(stage, CODEX_BALANCED)
         if backend == "mistral-api":
             if stage in self.mistral_api_stage_models:
@@ -740,6 +743,8 @@ class PipelineConfig:
         if backend == "gemini":
             return self.with_stage_model("audit", GEMINI_ARGON)
         if backend == "codex":
+            if self.codex_oss:
+                return self
             if self.runner == "codex":
                 return self.with_overrides(codex_model=CODEX_TOP)
             return self.with_stage_model("audit", CODEX_TOP)
@@ -766,8 +771,10 @@ class PipelineConfig:
         must already have its cheap dict ready."""
         models = {k: HAIKU for k in self.stage_models}
         models["recon"] = SONNET
-        codex_models = {k: CODEX_CHEAP for k in DEFAULT_CODEX_STAGE_MODELS}
-        codex_models["recon"] = CODEX_BALANCED
+        codex_models = {}
+        if not (self.codex_model or self.codex_oss):
+            codex_models = dict.fromkeys(DEFAULT_CODEX_STAGE_MODELS, CODEX_CHEAP)
+            codex_models["recon"] = CODEX_BALANCED
         gemini_models = {k: GEMINI_CHEAP for k in self.gemini_stage_models}
         gemini_models["recon"] = GEMINI_FLASH
         # A smoke preset may tighten a caller's caps, never silently relax them. Zero/None

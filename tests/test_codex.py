@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 import argo.runner as runner_mod
-from argo.config import CODEX_BALANCED, CODEX_TOP, PipelineConfig, estimate_cost_usd
+from argo.config import CODEX_BALANCED, CODEX_CHEAP, CODEX_TOP, PipelineConfig, estimate_cost_usd
 from argo.guardrails import session_policy
 from argo.ledger import Ledger
 from argo.runner import (CodexRunner, RunnerError, _CODEX_NETWORK_CFG, _CODEX_FS_CONFINE,
@@ -138,6 +138,20 @@ def test_no_model_leaves_cli_default(tmp_path):
     r.ledger.close()
 
 
+def test_codex_batch_launcher_accepts_plain_model_ids(tmp_path):
+    r = _runner(tmp_path)
+    r._resolved_bin = "codex.cmd"
+    try:
+        policy = session_policy("audit")
+        model = "org/model-name:27b"
+        cmd = r._build_codex_cmd(model=model, policy=policy, last_msg_file=tmp_path / "m")
+        assert cmd[cmd.index("-m") + 1] == model
+        with pytest.raises(RunnerError, match="require a plain model ID"):
+            r._build_codex_cmd(model="model with spaces", policy=policy, last_msg_file=tmp_path / "m")
+    finally:
+        r.ledger.close()
+
+
 @pytest.mark.parametrize("overrides,stage,expected_model", [
     ({}, "audit", CODEX_BALANCED),
     ({}, "recon", CODEX_TOP),
@@ -171,6 +185,48 @@ def test_resolved_model_reaches_codex_and_call_log(tmp_path, monkeypatch,
         assert logged["requested_model"] == expected_model
     finally:
         r.ledger.close()
+
+
+def test_oss_without_model_uses_provider_default(tmp_path, monkeypatch):
+    r = _runner(tmp_path, codex_oss=True, codex_local_provider="ollama")
+    commands = []
+
+    def fake_exec(cmd, **kwargs):
+        commands.append(cmd)
+        return _FakeProc(stdout=json.dumps({"type": "thread.started", "model": "local-model"}))
+
+    monkeypatch.setattr(r, "_exec", fake_exec)
+    try:
+        model = r.config.model_for("audit")
+        assert model is None
+        result = r.run(prompt="p", run_dir=tmp_path, work_dir=tmp_path / "work",
+                       model=model, stage="audit", run_id="R")
+        assert len(commands) == 1
+        assert "--oss" in commands[0] and "-m" not in commands[0]
+        assert result.requested_model is None
+        assert result.served_model == "local-model"
+        assert result.cost_usd == 0
+        assert len(r.ledger.run_calls("R")) == 1
+        assert not r.ledger.run_model_mismatches("R")
+    finally:
+        r.ledger.close()
+
+
+@pytest.mark.parametrize("overrides,expected", [
+    ({}, CODEX_CHEAP),
+    ({"codex_model": "global-model"}, "global-model"),
+    ({"codex_oss": True}, None),
+    ({"codex_oss": True, "codex_model": "local-model"}, "local-model"),
+])
+def test_codex_smoke_preserves_explicit_and_local_models(overrides, expected):
+    config = PipelineConfig(runner="codex", **overrides)
+    smoke = config.for_smoke().with_overrides(runner="codex")
+    assert smoke.model_for("audit") == expected
+
+
+def test_codex_oss_calibration_keeps_local_model():
+    config = PipelineConfig(runner="codex", codex_oss=True, codex_model="local-model")
+    assert config.calibrated().model_for("audit") == "local-model"
 
 
 def test_parse_envelope_tokens_cost_and_error(tmp_path):

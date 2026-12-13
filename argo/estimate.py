@@ -234,7 +234,7 @@ def _model_rates(ledger: Ledger) -> tuple[dict[str, float], float]:
 
 
 def _rate_for(config: PipelineConfig, stage: str, rates: dict[str, float],
-              fallback: float) -> tuple[str, float]:
+              fallback: float) -> tuple[str | None, float]:
     model = config.model_for(stage)
     return model, rates.get(model, fallback)
 

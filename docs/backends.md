@@ -86,6 +86,8 @@ equivalent re-validation for the Codex sandbox), and `tests/test_gemini.py`
 - `--codex-model <id>` is a compatibility flat override. New runs use the explicit stage map:
   `gpt-6-astra` for recon/validate/verify, `gpt-6.1-sol` for audit/runtime, and `gpt-6-luna`
   for ingest/SCA/report. Use repeatable `--stage-model STAGE=ID` to override one stage.
+  With `--codex-oss`, stages without a model override use the local provider's default.
+  Windows batch launchers require a plain model ID such as `gpt-6.1-sol` or `org/model:tag`.
 - `--codex-model-chain <id,id,...>` is a model **de-escalation chain**, strongest first
   (e.g. `gpt-6-astra,gpt-6.1-sol,gpt-5.6-sol`). It expands into one chain entry per
   `(model × account)`, model-outer, so the strong tier is exhausted across every `--codex-accounts`
@@ -542,7 +544,7 @@ such as rate limits and moderation refusals therefore do not turn into false emp
 python -m argo.cli pipeline --smoke                          # the bundled ~$1 Claude smoke
 python -m argo.cli pipeline --smoke --claude-api-key "$ANTHROPIC_API_KEY"   # via API-key billing
 # Codex (OpenAI)            — needs `codex login`
-python -m argo.cli pipeline --smoke --runner codex          # uses your Codex default model
+python -m argo.cli pipeline --smoke --runner codex          # uses Argo's smoke stage models
 python -m argo.cli pipeline --smoke --runner codex --codex-api-key "$OPENAI_API_KEY"   # via API-key bootstrap
 # Codex (local / open-source) — free, needs Ollama/LM Studio running
 python -m argo.cli pipeline --smoke --runner codex --codex-oss --codex-local-provider ollama

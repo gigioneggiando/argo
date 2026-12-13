@@ -37,7 +37,7 @@ python -m argo.cli serve --host 127.0.0.1 --port 8000 --runs-dir runs
 |---|---|---|
 | GET | `/health` | liveness |
 | GET | `/knowledge` | the curated vulnerability-class index by archetype (Phase 4) |
-| GET | `/models` | available backends + selectable models (incl. the detected Codex default) + the token-cost price table — powers the UI model pickers and the Costs pricing card |
+| GET | `/models` | available backends + selectable models + Codex stage defaults + the token-cost price table — powers the UI model pickers and the Costs pricing card |
 | GET | `/costs` | observed cost economics from the ledger (Phase 8): totals, by-model, by-stage, recent runs |
 | GET | `/quality` | A2: triager **accept-rate** (real-world precision proxy) paired with benchmark **recall** (null until feedback is recorded via `argo feedback` + a benchmark exists) |
 | GET | `/benchmark` | the latest benchmark report (Phase 7): findings P/R/F1 by archetype + CWE, or `null` |
@@ -144,8 +144,10 @@ cross-backend comparison (`GET /benchmark/cross`), and refusal rate (`GET /refus
   explicitly sets `"headless"` (Claude Code), `"codex"` (Codex CLI / OpenAI / OSS), `"gemini"`
   (Gemini CLI), `"mistral-api"` (Mistral API, Argo tool loop) or `"mistral-vibe"` (Vibe CLI). This is the safety default; the UI adds an explicit confirm + cost preview before a
   real run.
-- For `"codex"`: `config.codex_model` (omit to use your Codex CLI default, e.g. `"gpt-6.1-sol"`), `config.codex_oss` (bool), and
+- For `"codex"`: `config.codex_model` (global model ID, e.g. `"gpt-6.1-sol"`), `config.codex_oss` (bool), and
   `config.codex_local_provider` (`"ollama"`/`"lmstudio"`) select the model / open-source provider;
+  leaving the model unset uses Argo's stage defaults for cloud runs and the local provider's
+  default for OSS runs. An explicit stage model takes precedence.
   `config.codex_api_key` supplies an OpenAI API key (Argo bootstraps a dedicated cached `CODEX_HOME`
   for it via `codex login --with-api-key` on first use — a bare env var alone does not authenticate
   `codex exec`; omit to use the CLI's existing login).

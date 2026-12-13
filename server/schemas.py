@@ -47,7 +47,9 @@ class RunConfig(DeepSeekSettings):
                                          description="Claude-only per-stage effort settings")
     profile: Optional[str] = Field(None, description="credential-free routing profile")
     allow_model_substitution: bool = Field(False, description="allow requested/served model mismatch")
-    codex_model: Optional[str] = Field(None, description="(runner=codex) model id; omit for the Codex CLI default")
+    codex_model: Optional[str] = Field(
+        None, description="Global Codex model ID. Omit for Argo's stage defaults, or the local "
+                          "provider's default in OSS mode. A stage override takes precedence.")
     codex_oss: bool = Field(False, description="(runner=codex) use the open-source provider")
     codex_local_provider: Optional[str] = Field(None, description="(runner=codex+oss) ollama | lmstudio")
     gemini_model: Optional[str] = Field(

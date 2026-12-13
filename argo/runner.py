@@ -580,7 +580,7 @@ class AgentRunner(ABC):
         prompt: str,
         run_dir: Path,
         work_dir: Path,
-        model: str,
+        model: str | None,
         stage: str,
         run_id: str,
         repo_dir: Path | None = None,
@@ -620,7 +620,7 @@ class AgentRunner(ABC):
         prompt: str,
         run_dir: Path,
         work_dir: Path,
-        model: str,
+        model: str | None,
         stage: str,
         run_id: str,
         repo_dir: Path | None = None,
@@ -750,7 +750,7 @@ class AgentRunner(ABC):
             failure_kind = result.failure_kind or _classify_failure_text(classify_text)
             if failure_kind is None and result.api_error_status and "429" in str(result.api_error_status):
                 failure_kind = "rate_limited"
-        model_mismatch = bool(result.served_model and result.served_model != model)
+        model_mismatch = bool(model and result.served_model and result.served_model != model)
         if model_mismatch and self.config.runner == "deepseek-api":
             from .deepseek_api import equivalent_model
             model_mismatch = not equivalent_model(model, result.served_model)
@@ -1545,9 +1545,6 @@ class CodexRunner(AgentRunner):
             return str(self._resolved_api_key_home)
         return None
 
-    def _effective_model_label(self) -> str:
-        return repr(self.config.codex_model) if self.config.codex_model else "(CLI default)"
-
     def _build_codex_cmd(self, *, model, policy, last_msg_file: Path, jailed: bool = False) -> list[str]:
         # jailed: the session runs inside an external bubblewrap FS jail (codex_fs_jail), which IS the
         # sandbox, so Codex's own sandbox is turned off (`danger-full-access`). This is ONLY ever
@@ -1562,8 +1559,13 @@ class CodexRunner(AgentRunner):
             cmd.append("--oss")
             if self.config.codex_local_provider:
                 cmd += ["--local-provider", self.config.codex_local_provider]
-        if self.config.codex_model:
-            cmd += ["-m", self.config.codex_model]
+        if model:
+            # Windows can interpret batch-launcher arguments as shell syntax.
+            if Path(cmd[0]).suffix.lower() in {".cmd", ".bat"} and not re.fullmatch(
+                    r"[A-Za-z0-9][A-Za-z0-9._:/@+-]*", model):
+                raise RunnerError("Codex batch launchers require a plain model ID",
+                                  failure_kind="invalid_request")
+            cmd += ["-m", model]
         if self.config.codex_daybreak:
             cmd += ["-c", "daybreak=true"]
         # Tools Argo never wants: multi_agent lets the model spawn sub-agents whose tool calls,
@@ -1598,6 +1600,7 @@ class CodexRunner(AgentRunner):
     def _invoke(self, *, prompt, work_dir, model, repo_dir, allowed, disallowed, policy=None,
                 stage, run_id, label, session_budget_usd=None, timeout_s=None) -> dict:
         last_msg = Path(work_dir) / ".codex_last_message.txt"
+        model_label = repr(model) if model else "(CLI default)"
         jailed = bool(self.config.codex_fs_jail)
         cmd = self._build_codex_cmd(model=model, policy=policy, last_msg_file=last_msg, jailed=jailed)
         timeout = timeout_s or self.config.session_timeout_s
@@ -1662,7 +1665,7 @@ class CodexRunner(AgentRunner):
             advice = _codex_model_unavailable(stderr)
             if advice:
                 raise RunnerError(
-                    f"codex model {self._effective_model_label()} unavailable for this account "
+                    f"codex model {model_label} unavailable for this account "
                     f"(stage={stage}, label={label}): {advice}",
                     retryable=True, failure_kind="model_unavailable")
             kind = _classify_failure_text(stderr) or "unknown_retryable"
@@ -1681,13 +1684,13 @@ class CodexRunner(AgentRunner):
                 # retryable=True so FallbackRunner can try the next account/backend; the failure
                 # kind is terminal, so recon/audit do not re-run it on this same account.
                 raise RunnerError(
-                    f"codex model {self._effective_model_label()} unavailable for this account "
+                    f"codex model {model_label} unavailable for this account "
                     f"(stage={stage}, label={label}): {advice}",
                     retryable=True, failure_kind="model_unavailable")
         return {"_backend": "codex", "returncode": proc.returncode, "text": text,
                 "stdout": stdout, "stderr": stderr[-2000:]}
 
-    def parse_envelope(self, raw: dict, *, model: str, prompt_sha256: str,
+    def parse_envelope(self, raw: dict, *, model: str | None, prompt_sha256: str,
                        work_dir: Path) -> LLMResult:
         rc = int(raw.get("returncode", 0) or 0)
         text = raw.get("text") or ""
@@ -1708,7 +1711,8 @@ class CodexRunner(AgentRunner):
         # the same model ID (e.g. deepseek-flash) must not lend it a cloud price.
         local = bool(self.config.codex_oss)
         return LLMResult(
-            text=text, model=model, prompt_sha256=prompt_sha256, work_dir=work_dir,
+            text=text, model=model or served or "(CLI default)",
+            prompt_sha256=prompt_sha256, work_dir=work_dir,
             input_tokens=in_tok, output_tokens=out_tok,
             cost_usd=0.0 if local else estimate_cost_usd(effective_model, in_tok, out_tok),
             num_turns=_count_codex_turns(stdout), session_id=None, stop_reason=f"exit_{rc}",

@@ -108,7 +108,7 @@ def make_plan(fingerprint: dict[str, Any], config: PipelineConfig, *, objective:
         rates = (None if stage_runners[stage] == 'codex' and config.codex_oss
                  else resolve_pricing(model))
         if rates is None:
-            unknown_pricing.append(model)
+            unknown_pricing.append(model or "(CLI default)")
             stage_estimates.append({"stage": stage, "model": model, "cost": "unknown"})
             continue
         input_rate, output_rate = rates

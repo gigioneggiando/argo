@@ -298,10 +298,10 @@ function newRunView() {
   const claudeApiKeyEl = h("input", { type: "password", placeholder: "blank = server's Claude Code login / ANTHROPIC_API_KEY", oninput: (e) => form.claude_api_key = e.target.value.trim() });
   const claudeRow = h("div", { class: "hidden", style: { marginTop: "14px" } },
     field("Claude API key", claudeApiKeyEl, "Blank uses the server's ambient ANTHROPIC_API_KEY / existing Claude Code subscription login. Never echoed back or persisted in the clear."));
-  const codexModelEl = h("input", { type: "text", list: "dl-codex-models", placeholder: "blank = your Codex default model", oninput: (e) => form.codex_model = e.target.value.trim() });
+  const codexModelEl = h("input", { type: "text", list: "dl-codex-models", placeholder: "optional global model ID", oninput: (e) => form.codex_model = e.target.value.trim() });
   const codexProviderEl = h("input", { type: "text", placeholder: "blank = OpenAI; or ollama / lmstudio", oninput: (e) => { form.codex_local_provider = e.target.value.trim(); form.codex_oss = !!form.codex_local_provider; } });
   const codexRow = h("div", { class: "grid-2 hidden", style: { marginTop: "14px" } },
-    field("Codex model", codexModelEl, "Model id for the Codex CLI; blank = its own default."),
+    field("Codex model", codexModelEl, "Blank uses Argo's stage defaults for OpenAI or the local provider's default in OSS mode."),
     field("Codex provider", codexProviderEl, "Blank uses OpenAI; set ollama/lmstudio to run a local/open-source model via Codex --oss."));
   const codexApiKeyEl = h("input", { type: "password", placeholder: "blank = your Codex CLI login", oninput: (e) => form.codex_api_key = e.target.value.trim() });
   const codexKeyRow = h("div", { class: "hidden", style: { marginTop: "14px" } },
@@ -355,7 +355,6 @@ function newRunView() {
     (cl ? cl.models : []).forEach((m) => claudeDL.append(h("option", { value: m.id }, m.label || "")));
     (cx ? cx.models : []).forEach((m) => codexDL.append(h("option", { value: m.id })));
     (gm ? gm.models : []).forEach((m) => geminiDL.append(h("option", { value: m.id }, m.label || "")));
-    if (cx && cx.default) codexModelEl.placeholder = `blank = your Codex default (${cx.default})`;
   }).catch(() => {});
   const parallelEl = h("input", { type: "number", min: "1", max: "16", value: "3", oninput: (e) => form.parallel = +e.target.value || 3 });
   const profileEl = h("select", { onchange: (e) => form.profile = e.target.value },

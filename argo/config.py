@@ -36,12 +36,9 @@ GEMINI_MID = "gemini-3.6-flash"
 GEMINI_FLASH_LITE = "gemini-3.5-flash-lite"  # current cheap stable model
 GEMINI_CHEAP = "gemini-3.1-flash-lite"
 
-# --- Model IDs (Codex CLI backend), for the two cases that need a PINNED id rather than
-# "omit codex_model and let the CLI's own configured default apply" (the normal, recommended
-# path -- see docs/backends.md): calibrated() (a controlled top-tier run) and the cross-backend
-# benchmark's --tier flag (a controlled, reproducible comparison point). Unlike Claude/Gemini,
-# Codex has no per-stage tiering (model_for() uses one flat codex_model for every stage), so
-# these are the only two named tiers needed.
+# --- Model IDs (Codex CLI backend). Used by the stage defaults, calibrated() and benchmarks.
+# model_for() resolves per-stage and global overrides before the runner passes the selected ID
+# to the CLI; an omitted codex_model uses DEFAULT_CODEX_STAGE_MODELS.
 CODEX_TOP = "gpt-6-astra"
 CODEX_BALANCED = "gpt-6.1-sol"
 CODEX_CHEAP = "gpt-6-luna"
@@ -158,7 +155,7 @@ DEFAULT_STAGE_MODELS: dict[str, str] = {
 
 #: Default per-stage model assignment for the Gemini backend. Same placement rationale as
 #: DEFAULT_STAGE_MODELS above (Pro for judgment-heavy/low-volume stages, Flash for high-volume
-#: fan-out) -- Gemini's pro/flash tier genuinely maps onto that split, unlike Codex's flat model.
+#: fan-out).
 DEFAULT_GEMINI_STAGE_MODELS: dict[str, str] = {
     "ingest": GEMINI_CHEAP,
     "recon": GEMINI_FLASH,

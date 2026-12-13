@@ -5,6 +5,7 @@ The Codex backend enforces "no network except research, repo never writable" via
 equivalent of the Claude `--disallowedTools` sandbox test.
 """
 
+import json
 import subprocess
 import threading
 import time
@@ -13,7 +14,7 @@ from pathlib import Path
 import pytest
 
 import argo.runner as runner_mod
-from argo.config import PipelineConfig, estimate_cost_usd
+from argo.config import CODEX_BALANCED, CODEX_TOP, PipelineConfig, estimate_cost_usd
 from argo.guardrails import session_policy
 from argo.ledger import Ledger
 from argo.runner import (CodexRunner, RunnerError, _CODEX_NETWORK_CFG, _CODEX_FS_CONFINE,
@@ -121,14 +122,55 @@ def test_only_research_gets_network(tmp_path):
 
 def test_oss_and_model_flags(tmp_path):
     r = _runner(tmp_path, codex_oss=True, codex_local_provider="ollama", codex_model="qwen2.5-coder")
-    cmd = r._build_codex_cmd(model="m", policy=session_policy("audit"), last_msg_file=tmp_path / "m")
+    cmd = r._build_codex_cmd(
+        model=r.config.model_for("audit"), policy=session_policy("audit"),
+        last_msg_file=tmp_path / "m")
     assert "--oss" in cmd and cmd[cmd.index("--local-provider") + 1] == "ollama"
     assert cmd[cmd.index("-m") + 1] == "qwen2.5-coder"
-    # default config omits --oss and -m (Codex uses its own configured model)
-    plain = _runner(tmp_path)._build_codex_cmd(model="m", policy=session_policy("audit"),
-                                               last_msg_file=tmp_path / "m")
-    assert "--oss" not in plain and "-m" not in plain
     r.ledger.close()
+
+
+def test_no_model_leaves_cli_default(tmp_path):
+    r = _runner(tmp_path)
+    cmd = r._build_codex_cmd(
+        model=None, policy=session_policy("audit"), last_msg_file=tmp_path / "m")
+    assert "--oss" not in cmd and "-m" not in cmd
+    r.ledger.close()
+
+
+@pytest.mark.parametrize("overrides,stage,expected_model", [
+    ({}, "audit", CODEX_BALANCED),
+    ({}, "recon", CODEX_TOP),
+    ({"codex_model": "global-model"}, "audit", "global-model"),
+    ({"codex_stage_models": {"audit": "audit-model"}}, "audit", "audit-model"),
+    ({"codex_model": "global-model", "codex_stage_models": {"audit": "audit-model"}},
+     "audit", "audit-model"),
+    ({"codex_model": "global-model", "codex_stage_models": {"audit": "audit-model"}},
+     "recon", "global-model"),
+    ({"codex_model": "global-model", "codex_model_chain": ["chain-model"]},
+     "audit", "chain-model"),
+])
+def test_resolved_model_reaches_codex_and_call_log(tmp_path, monkeypatch,
+                                                 overrides, stage, expected_model):
+    r = _runner(tmp_path, **overrides)
+    commands = []
+
+    def fake_exec(cmd, **kwargs):
+        commands.append(cmd)
+        return _FakeProc()
+
+    monkeypatch.setattr(r, "_exec", fake_exec)
+    try:
+        result = r.run(prompt="p", run_dir=tmp_path, work_dir=tmp_path / "work",
+                       model=r.config.model_for(stage), stage=stage, run_id="R")
+        assert len(commands) == 1
+        cmd = commands[0]
+        assert cmd[cmd.index("-m") + 1] == expected_model
+        assert result.requested_model == expected_model
+        logged = json.loads((tmp_path / "llm_log.jsonl").read_text(encoding="utf-8"))
+        assert logged["requested_model"] == expected_model
+    finally:
+        r.ledger.close()
 
 
 def test_parse_envelope_tokens_cost_and_error(tmp_path):
@@ -461,10 +503,13 @@ def test_model_unavailable_for_account_is_terminal_but_fallback_eligible(tmp_pat
                           "choose a compatible model"),
                      ("x", "ERROR: The 'gpt-6-astra' model is not supported when using Codex "
                            "with a ChatGPT account.")):
-        r = _runner(tmp_path, codex_model="gpt-6.1-sol")
+        r = _runner(tmp_path, codex_model="global-model",
+                    codex_stage_models={"audit": "audit-model"})
         monkeypatch.setattr(r, "_exec", lambda *a, _o=out, _e=err, **k: _FakeProc(_o, _e, 1))
         with pytest.raises(RunnerError) as ei:
-            _invoke(r, tmp_path)
+            _invoke(r, tmp_path, model=r.config.model_for("audit"))
         assert ei.value.failure_kind == "model_unavailable" and ei.value.retryable is True
         assert ei.value.failure_kind in TERMINAL_FAILURE_KINDS
+        assert "codex model 'audit-model' unavailable" in str(ei.value)
+        assert "global-model" not in str(ei.value)
         r.ledger.close()

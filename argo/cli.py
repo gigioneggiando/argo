@@ -257,8 +257,9 @@ RunnerOpt = typer.Option("headless", "--runner",
                               "from ARGO_MISTRAL_API_KEY/MISTRAL_API_KEY) · mistral-vibe (Mistral "
                               "Vibe CLI, isolated config); deepseek-api (cloud API) · mock")
 CodexModelOpt = typer.Option(None, "--codex-model",
-                             help="(runner=codex) model id, e.g. gpt-6.1-sol; omit to use the "
-                                  "Codex CLI's own default")
+                             help="(runner=codex) global model ID, e.g. gpt-6.1-sol; "
+                                  "--stage-model overrides it per stage. Omit to use Argo's "
+                                  "built-in stage defaults")
 CodexModelChainOpt = typer.Option(None, "--codex-model-chain",
                              help="(runner=codex) comma-separated model de-escalation chain, "
                                   "strongest first, e.g. 'gpt-6-astra,gpt-6.1-sol,gpt-5.6-sol'. On a "

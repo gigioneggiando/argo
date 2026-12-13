@@ -9,6 +9,10 @@ particular while the version stays `0.y.z`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Pass the resolved stage model to Codex, so per-stage overrides and built-in defaults match the requested model recorded in the call log. Model-unavailable errors also name the selected model.
+
 ## [0.18.0] - 2026-11-26
 
 ### Added

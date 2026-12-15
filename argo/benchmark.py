@@ -16,8 +16,9 @@ confirmed findings whose proposed fix verified (applies + compiles + no new erro
 Matching is deliberately lenient on line numbers (labels are approximate): a reported finding
 matches an expected one when the **normalized CWE** agrees (or is listed in the label's
 ``aliases``) and the **file** matches (path-suffix), optionally within a line tolerance.
-For a controlled suite the labels are treated as exhaustive: an unmatched reported finding is a
-false positive, an unmatched expected vuln is a false negative.
+These are proximity matches, not issue-identity judgments. The historical ``tp/fp/fn`` fields
+assume exhaustive labels; on an incomplete corpus, ``fp`` only means unmatched candidate. Use
+``adjudicate_run`` for human-reviewed issue coverage and keep candidate precision separate.
 """
 
 from __future__ import annotations
@@ -44,9 +45,16 @@ def _file_of(ref: str) -> str:
     return str(ref).split(":", 1)[0].replace("\\", "/").strip().lstrip("./")
 
 
-def _line_of(ref: str):
-    parts = str(ref).split(":")
-    return int(parts[1]) if len(parts) > 1 and parts[1].strip().isdigit() else None
+def _line_span(ref: str) -> tuple[int, int] | None:
+    parts = str(ref).split(":", 1)
+    if len(parts) < 2:
+        return None
+    match = re.match(r"\s*(\d+)(?:\s*-\s*(\d+))?(?:\D|$)", parts[1])
+    if match is None:
+        return None
+    start = int(match.group(1))
+    end = int(match.group(2)) if match.group(2) is not None else start
+    return (start, end) if end >= start else None
 
 
 def _files_match(a: str, b: str) -> bool:
@@ -168,15 +176,15 @@ def _matches(finding: dict, exp: dict) -> bool:
         if exp_file and not _files_match(_file_of(ref), exp_file):
             continue
         if tol is not None and exp_line is not None:
-            ln = _line_of(ref)
-            if ln is not None and abs(ln - int(exp_line)) > int(tol):
+            span = _line_span(ref)
+            if span is None or not (span[0] - int(tol) <= int(exp_line) <= span[1] + int(tol)):
                 continue
         return True
     return False
 
 
 def score_run(findings: list[dict], expected: list[dict]) -> dict:
-    """Greedy one-to-one match of reported findings against expected labels."""
+    """Greedy one-to-one *proximity* match; not human-approved issue identity."""
     vulns = [e for e in expected if e.get("kind", "vuln") != "safe"]
     used: set[int] = set()
     matched, missed = [], []
@@ -193,9 +201,47 @@ def score_run(findings: list[dict], expected: list[dict]) -> dict:
     precision = tp / (tp + fp) if (tp + fp) else (1.0 if tp == 0 and fn == 0 else 0.0)
     recall = tp / (tp + fn) if (tp + fn) else 1.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
-    return {"tp": tp, "fp": fp, "fn": fn,
+    return {"score_basis": "cwe_file_line_proximity", "tp": tp, "fp": fp, "fn": fn,
             "precision": round(precision, 4), "recall": round(recall, 4), "f1": round(f1, 4),
             "matched": matched, "missed": missed, "spurious": spurious}
+
+
+def adjudicate_run(findings: list[dict], expected: list[dict], review: dict) -> dict:
+    """Validate an explicit issue-level review and report label coverage only.
+
+    ``review`` has ``matches`` (label/finding_id pairs) and ``missed`` (labels). Every
+    vulnerability label must appear exactly once. Unmatched candidates are reported for later
+    review, never classified as false positives by this function.
+    """
+    labels = [e.get("label") for e in expected if e.get("kind", "vuln") != "safe"]
+    if any(not isinstance(label, str) or not label for label in labels) or len(set(labels)) != len(labels):
+        raise ValueError("review requires unique, nonempty vulnerability labels")
+    ids = [f.get("id") for f in findings]
+    if any(not isinstance(fid, str) or not fid for fid in ids) or len(set(ids)) != len(ids):
+        raise ValueError("review requires unique, nonempty finding IDs")
+    if not isinstance(review, dict) or not isinstance(review.get("matches"), list) or not isinstance(review.get("missed"), list):
+        raise ValueError("review requires matches and missed lists")
+    matches = review["matches"]
+    missed = review["missed"]
+    if any(not isinstance(row, dict) or not isinstance(row.get("label"), str)
+           or not isinstance(row.get("finding_id"), str) for row in matches):
+        raise ValueError("each review match requires label and finding_id strings")
+    matched_labels = [row["label"] for row in matches]
+    matched_ids = [row["finding_id"] for row in matches]
+    reviewed_labels = matched_labels + missed
+    if (any(not isinstance(label, str) for label in missed)
+            or len(set(reviewed_labels)) != len(reviewed_labels)
+            or set(reviewed_labels) != set(labels)):
+        raise ValueError("review must classify every vulnerability label exactly once")
+    if len(set(matched_ids)) != len(matched_ids) or not set(matched_ids).issubset(ids):
+        raise ValueError("review matches must reference unique existing finding IDs")
+    covered = len(matches)
+    return {"score_basis": "human_issue_adjudication", "covered": covered,
+            "total_labels": len(labels),
+            "issue_coverage": round(covered / len(labels), 4) if labels else 1.0,
+            "matched": matches, "missed": missed,
+            "unmatched_candidate_ids": [fid for fid in ids if fid not in set(matched_ids)],
+            "candidate_precision": None}
 
 
 def _prf(tp: int, fp: int, fn: int) -> dict:
@@ -239,6 +285,7 @@ def _aggregate(case_results: list[dict], suite: str) -> dict:
                 "stdev": round(statistics.stdev(values), 6) if len(values) > 1 else 0.0}
     return {
         "suite": suite,
+        "score_basis": "cwe_file_line_proximity",
         "totals": {**_prf(tp, fp, fn), "cases": len(case_results),
                    "valid_trials": len(valid), "invalid_trials": len(case_results) - len(valid),
                    "cost_usd_total": round(cost_total, 6),

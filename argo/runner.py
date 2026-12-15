@@ -1318,9 +1318,11 @@ class _CodexSessionGuard:
     soon as the cap is exceeded or the agent is visibly looping, and tees every event line to
     ``events_path`` so a failed session can be diagnosed afterwards."""
 
-    def __init__(self, *, max_turns: int | None, events_path: Path | None = None):
+    def __init__(self, *, max_turns: int | None, events_path: Path | None = None,
+                 work_dir: Path | None = None):
         self.max_turns = max_turns
         self.events_path = events_path
+        self.work_dir = Path(work_dir).resolve() if work_dir is not None else None
         self.turns = 0
         self.kind: str | None = None
         self._last_sig: str | None = None
@@ -1342,6 +1344,28 @@ class _CodexSessionGuard:
                 pass
             self._fh = None
 
+    def _changed_file_revision(self, path: str) -> str | None:
+        """Recognize real progress when Codex repeatedly updates one scratch artifact.
+
+        The event's path is model-controlled. Inspect metadata only, so a symlink race cannot
+        make the parent process read file contents outside the session's scratch directory.
+        """
+        if self.work_dir is None or not path:
+            return None
+        try:
+            candidate = Path(path)
+            if not candidate.is_absolute():
+                candidate = self.work_dir / candidate
+            candidate = candidate.resolve()
+            if not candidate.is_relative_to(self.work_dir):
+                return None
+            info = candidate.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                return None
+            return f"{info.st_size}:{info.st_mtime_ns}"
+        except OSError:
+            return None
+
     def __call__(self, line: str) -> str | None:
         if self._fh is not None:
             try:
@@ -1357,15 +1381,18 @@ class _CodexSessionGuard:
             self.kind = "turn_cap"
             return f"session exceeded max_turns cap {self.max_turns} (num_turns={self.turns})"
         call = item.get("command") or item.get("tool") or item.get("server") or ""
+        revision = None
         if item.get("type") == "file_change":
             # Codex reports edits as file_change items without a command. Distinct files
-            # must count as progress, not as repeated empty tool calls.
+            # and changed contents of the same file must count as progress.
             call = tuple(sorted(
                 (str(change.get("path") or ""), str(change.get("kind") or ""))
                 for change in item.get("changes") or [] if isinstance(change, dict)
             ))
+            revision = tuple(self._changed_file_revision(path) for path, _ in call)
         sig = json.dumps([item.get("type"), call, item.get("exit_code"),
-                          str(item.get("aggregated_output") or item.get("status") or "")[:300]])
+                          str(item.get("aggregated_output") or item.get("status") or "")[:300],
+                          revision])
         self._repeat = self._repeat + 1 if sig == self._last_sig else 1
         self._last_sig = sig
         if self._repeat >= _CODEX_LOOP_REPEAT:
@@ -1630,7 +1657,8 @@ class CodexRunner(AgentRunner):
             # OUTSIDE the session's cwd: inside it the model lists and `cat`s its own growing event
             # log (observed live), feeding the transcript back into its context. The sibling dir
             # is also outside the workspace-write root, so the model cannot tamper with it.
-            events_path=_codex_events_path(Path(work_dir), events_name))
+            events_path=_codex_events_path(Path(work_dir), events_name),
+            work_dir=Path(work_dir))
         try:
             proc = self._exec(cmd, prompt=prompt, cwd=work_dir, timeout=timeout, env=env,
                               on_stdout_line=self._with_activity(guard, _codex_activity))

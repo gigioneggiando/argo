@@ -85,6 +85,14 @@ def _snapshot(run_dir: Path) -> dict:
             text = json.dumps(json.loads(text), indent=2, sort_keys=True) + "\n"
         artifacts[path.relative_to(run_dir).as_posix()] = _normalize(text, run_dir)
     prompt_text = "\n".join(artifacts[p.relative_to(run_dir).as_posix()] for p in prompts)
+    config_path = run_dir / "config.json"
+    config = _object(config_path) if config_path.exists() else None
+    cap = config.get("max_focuses") if config is not None else None
+    if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap < 1):
+        raise ValueError(f"invalid max_focuses in {config_path}")
+    focus_names = [p.stem for p in prompts]
+    selected_focuses = ((focus_names[:cap] if cap is not None else focus_names)
+                        if config is not None else None)
     cwes = sorted({match.upper() for match in re.findall(r"\bCWE-\d+\b", prompt_text, re.I)})
     citations = set(re.findall(r"[\w./\\-]+\.[A-Za-z0-9]+:\d+\b", prompt_text))
     inputs_path = run_dir / "recon_inputs.json"
@@ -104,6 +112,10 @@ def _snapshot(run_dir: Path) -> dict:
         "signals": {"archetype": profile.get("archetype"), "prompt_count": len(prompts),
                     "prompt_characters": len(prompt_text), "unique_citations": len(citations),
                     "cwes": cwes},
+        "audit_focus_selection": {"planned": focus_names, "selected": selected_focuses,
+                                  "max_focuses": cap,
+                                  "truncated": len(selected_focuses) < len(focus_names)
+                                  if selected_focuses is not None else None},
         "recon_calls": calls,
         "artifacts": artifacts,
     }
@@ -135,6 +147,15 @@ def compare_recon(baseline: Path, candidate: Path, *, max_diff_lines: int = 200)
                        if row["is_error"] is False and row["backend"] and row["model"]})
     if not served[0] or not served[1] or served[0] != served[1]:
         warnings.append("Matching successful recon backend/model records are unavailable; check fallback and partial recovery.")
+    selected_a, selected_b = (a["audit_focus_selection"]["selected"],
+                              b["audit_focus_selection"]["selected"])
+    same_selected_focuses = (selected_a == selected_b if selected_a is not None
+                             and selected_b is not None else None)
+    if same_selected_focuses is None:
+        warnings.append("A run lacks saved configuration; selected audit focuses cannot be established.")
+    if same_selected_focuses is False and (a["audit_focus_selection"]["truncated"] or
+                                      b["audit_focus_selection"]["truncated"]):
+        warnings.append("Selected audit focus names differ under max_focuses; downstream quality runs may cover different slices. Matching names alone do not prove matching scope.")
     changes = []
     remaining = max_diff_lines
     for name in sorted(a["artifacts"].keys() | b["artifacts"].keys()):
@@ -152,4 +173,5 @@ def compare_recon(baseline: Path, candidate: Path, *, max_diff_lines: int = 200)
         del snapshot["artifacts"]
     return {"schema_version": 1, "baseline": a, "candidate": b,
             "same_repo_commit": same_commit, "same_non_index_inputs": input_match,
+            "same_selected_focuses": same_selected_focuses,
             "warnings": warnings, "changes": changes}

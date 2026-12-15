@@ -39,8 +39,8 @@ python -m argo.cli serve --host 127.0.0.1 --port 8000 --runs-dir runs
 | GET | `/knowledge` | the curated vulnerability-class index by archetype (Phase 4) |
 | GET | `/models` | available backends + selectable models + Codex stage defaults + the token-cost price table — powers the UI model pickers and the Costs pricing card |
 | GET | `/costs` | observed cost economics from the ledger (Phase 8): totals, by-model, by-stage, recent runs |
-| GET | `/quality` | A2: triager **accept-rate** (real-world precision proxy) paired with benchmark **recall** (null until feedback is recorded via `argo feedback` + a benchmark exists) |
-| GET | `/benchmark` | the latest benchmark report (Phase 7): findings P/R/F1 by archetype + CWE, or `null` |
+| GET | `/quality` | A2: triager **accept-rate** (real-world precision proxy) paired with benchmark proximity recall and its `score_basis` (null until feedback is recorded via `argo feedback` + a benchmark exists) |
+| GET | `/benchmark` | the latest benchmark report (Phase 7): automatic proximity P/R/F1 by archetype + CWE, or `null` |
 | GET | `/benchmark/ab` | the latest A/B (same-backend, two audit models) benchmark report, or `null` |
 | GET | `/benchmark/cross` | the latest **cross-backend** benchmark report (`argo bench-cross`): cost/latency/P/R/F1 per backend (Claude/Codex/Gemini), or `null` |
 | GET | `/refusal-probe` | the latest refusal-rate probe report (`argo refusal-probe`): `refusal_flag_rate`/`refusal_recovery_rate` per backend, or `null` |
@@ -118,7 +118,7 @@ The target repo is **never** modified, nothing is applied in place, and no PR is
 
 `GET /benchmark` returns the latest `benchmark_report.json` (or `null`). Benchmarks are **run from
 the CLI** (`argo bench`/`bench-cross`/`refusal-probe` — real runs cost money, so the API does not
-start them) and surfaced read-only here and on the **Benchmarks** UI page: precision/recall/F1
+start them) and surfaced read-only here and on the **Benchmarks** UI page: automatic proximity precision/recall/F1
 overall and sliced by archetype and CWE, plus optional patch-quality, A/B (`GET /benchmark/ab`),
 cross-backend comparison (`GET /benchmark/cross`), and refusal rate (`GET /refusal-probe`).
 

@@ -71,6 +71,23 @@ page of the web UI. Since this session, each case's report also carries `cost_us
 `latency_ms` (`{total, calls, mean}` — per-LLM-call wall-clock, not just per-stage), rolled up into
 `totals.cost_usd_total` / `totals.latency_ms_mean_per_call`.
 
+These automatic numbers use CWE, file and line proximity (`score_basis: cwe_file_line_proximity`).
+They can pair different defects at the same location. `fp`/`spurious` means unmatched candidate;
+it is a false-positive count only if the case labels exhaustively cover all real issues. For a
+reviewed run, use the offline command below. It requires a verdict for every vulnerability label
+and reports issue coverage without inventing candidate precision:
+
+```bash
+argo bench-adjudicate --findings path/to/validated_findings.json \
+  --expected path/to/expected_findings.json --review path/to/review.json \
+  --output path/to/reviewed-score.json
+```
+
+The review JSON has the same `run_id` as the findings file, a `matches` list of exact
+`{"label": "...", "finding_id": "..."}` pairs, and a `missed` list of label strings. Each
+vulnerability label must appear exactly once. The result uses
+`score_basis: human_issue_adjudication`; unmatched candidates remain unclassified.
+
 ## Cross-backend comparison and refusal rate
 
 `argo bench` compares **models within one backend** (`--ab-audit-model`). Two further commands

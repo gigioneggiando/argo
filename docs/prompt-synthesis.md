@@ -248,6 +248,24 @@ before attributing a benefit to the index. Prompt count, length, CWE coverage, a
 can identify regressions worth reading; none is a precision or recall metric by itself. The compare
 output may include existing private artifact text, so do not publish it blindly.
 
+For a **full-audit quality comparison**, finish both variants with the same backend/model,
+per-run budget, timeout, validation settings, and isolated target memory. Prefer auditing
+every recon focus in each run: `--max-focuses 1` selects the first slug alphabetically, so
+independent recon outputs can make the two audits cover different areas. `compare-recon`
+reports `audit_focus_selection` and `same_selected_focuses`; when a cap selects different
+focus names it warns that the audited slices may differ. Even matching names do not prove
+matching scope: read the selected prompts and confirm that their file and subsystem coverage
+is comparable before scoring a capped pair. If comparable coverage cannot be established,
+record the pair as a prompt-structure pilot rather than a quality comparison.
+
+Freeze issue labels before the runs. For each completed variant, review every label against
+the validated finding's actual vulnerable flow and record a complete `bench-adjudicate`
+review. Treat the automatic CWE/file/line score as a proximity screen; a nearby finding
+with a different failure mechanism does not cover the issue. Keep candidate precision
+unknown until every unmatched candidate has its own adjudication. Report per-pair coverage,
+cost, selected focus set, failures, and differing issue sets, then repeat pairs before
+drawing a conclusion about the index.
+
 > Note: two Opus recon runs on the same repo differ (model nondeterminism), so judge by
 > **structural** signals (archetype classified, split fit, file:line citation density, explicit
 > handling of out-of-scope/absent modules), not by exact per-term coverage in a single run.

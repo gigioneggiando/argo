@@ -92,6 +92,21 @@ def test_guard_allows_incremental_updates_to_one_scratch_file(tmp_path):
     assert reasons[-1] and g.kind == "tool_loop"
 
 
+def test_guard_tracks_scratch_progress_without_reading_file_contents(tmp_path, monkeypatch):
+    output = tmp_path / "SECURITY_FINDINGS.json"
+    output.write_text('{"findings": []}', encoding="utf-8")
+    g = _CodexSessionGuard(max_turns=None, work_dir=tmp_path)
+    event = json.dumps({"type": "item.completed", "item": {
+        "type": "file_change", "status": "completed",
+        "changes": [{"path": str(output), "kind": "update"}]}})
+
+    def reject_open(*args, **kwargs):
+        raise AssertionError("the guard must not read model-controlled file contents")
+
+    monkeypatch.setattr(Path, "open", reject_open)
+    assert g(event) is None
+
+
 def test_guard_does_not_read_file_change_outside_scratch(tmp_path):
     scratch = tmp_path / "scratch"
     scratch.mkdir()

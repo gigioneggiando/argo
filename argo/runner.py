@@ -1344,11 +1344,11 @@ class _CodexSessionGuard:
                 pass
             self._fh = None
 
-    def _changed_file_digest(self, path: str) -> str | None:
+    def _changed_file_revision(self, path: str) -> str | None:
         """Recognize real progress when Codex repeatedly updates one scratch artifact.
 
-        Only read a bounded file inside this session's scratch directory. The event's path is
-        model-controlled, so never follow it into the target repository or another run.
+        The event's path is model-controlled. Inspect metadata only, so a symlink race cannot
+        make the parent process read file contents outside the session's scratch directory.
         """
         if self.work_dir is None or not path:
             return None
@@ -1357,13 +1357,12 @@ class _CodexSessionGuard:
             if not candidate.is_absolute():
                 candidate = self.work_dir / candidate
             candidate = candidate.resolve()
-            if not candidate.is_relative_to(self.work_dir) or not candidate.is_file():
+            if not candidate.is_relative_to(self.work_dir):
                 return None
-            with candidate.open("rb") as fh:
-                data = fh.read(8 * 1024 * 1024 + 1)
-            if len(data) > 8 * 1024 * 1024:
+            info = candidate.lstat()
+            if not stat.S_ISREG(info.st_mode):
                 return None
-            return hashlib.sha256(data).hexdigest()
+            return f"{info.st_size}:{info.st_mtime_ns}"
         except OSError:
             return None
 
@@ -1390,7 +1389,7 @@ class _CodexSessionGuard:
                 (str(change.get("path") or ""), str(change.get("kind") or ""))
                 for change in item.get("changes") or [] if isinstance(change, dict)
             ))
-            revision = tuple(self._changed_file_digest(path) for path, _ in call)
+            revision = tuple(self._changed_file_revision(path) for path, _ in call)
         sig = json.dumps([item.get("type"), call, item.get("exit_code"),
                           str(item.get("aggregated_output") or item.get("status") or "")[:300],
                           revision])

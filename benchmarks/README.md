@@ -48,7 +48,14 @@ sliced/traced; they don't affect scoring.
 
 A reported finding **matches** a label when the normalized CWE agrees (or is in `aliases`) and the
 file matches (path-suffix), optionally within `line_tolerance`. Labels are treated as exhaustive:
-an unmatched reported finding is a **false positive**, an unmatched label a **false negative**.
+an unmatched reported finding is a **spurious candidate**, an unmatched label a **false negative**.
+Only after exhaustive issue-level review can a spurious candidate be called a false positive.
+`kind: "safe"` labels mark reviewed sites where a specified mechanism is absent.
+The report lists proximity matches to these sites under `safe_control_alerts`
+and counts `safe_control_sites` / `safe_control_alerted_sites` separately.
+These are review prompts, not confirmed false positives: inspect the claimed
+mechanism and path before assigning a verdict. Safe labels do not change the
+historical TP/FP/FN counts, and unrelated findings still need adjudication.
 Keep `file` as a repository-relative path only. Put a numeric location in `line`;
 `line_tolerance` has no effect without it and `bench-validate` rejects that
 combination. A label with no single representative line may omit both fields,

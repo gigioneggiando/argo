@@ -146,6 +146,24 @@ def validate_suite(suite_dir) -> dict:
                     errors.append(f"{name}: expected findings must be a list")
                 elif not labels:
                     warnings.append(f"{name}: empty ground truth (negative-only case?)")
+                else:
+                    for index, label in enumerate(labels, 1):
+                        if not isinstance(label, dict):
+                            errors.append(f"{name}: label {index} must be an object")
+                            continue
+                        file = label.get("file")
+                        if (not isinstance(file, str) or not file.strip() or ":" in file
+                                or Path(file).is_absolute() or ".." in Path(file).parts):
+                            errors.append(f"{name}: label {index} file must be a relative path without a line or description")
+                        line = label.get("line")
+                        tolerance = label.get("line_tolerance")
+                        if line is not None and (isinstance(line, bool) or not isinstance(line, int) or line < 1):
+                            errors.append(f"{name}: label {index} line must be a positive integer")
+                        if tolerance is not None:
+                            if line is None:
+                                errors.append(f"{name}: label {index} line_tolerance requires line")
+                            if isinstance(tolerance, bool) or not isinstance(tolerance, int) or tolerance < 0:
+                                errors.append(f"{name}: label {index} line_tolerance must be a nonnegative integer")
             except (OSError, ValueError) as exc:
                 errors.append(f"{name}: invalid ground truth ({exc})")
         is_url = _is_url(repo)

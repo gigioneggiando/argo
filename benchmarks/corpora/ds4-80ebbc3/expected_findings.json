@@ -13,7 +13,8 @@
     "label": "[DS4-2026-0003] Quadratic (O(n^2)) CPU amplification in pre-enqueue tool-call-id validation over attacker-controlled message arrays (/v1/responses and /v1/messages)",
     "cwe": "CWE-407",
     "aliases": [],
-    "file": "ds4_server.c:2474-2513 responses_validate_tool_outputs",
+    "file": "ds4_server.c",
+    "line": 2474,
     "line_tolerance": 40,
     "severity": "Medium",
     "category": "Denial of service"
@@ -22,7 +23,8 @@
     "label": "[DS4-2026-0004] FP8/FP4 safetensors dequantization indexes tensor data by shape without validating the tensor's actual byte length -> heap out-of-bounds read",
     "cwe": "CWE-125",
     "aliases": [],
-    "file": "gguf-tools/deepseek4-quantize.c:683 dequant_fp8_weight",
+    "file": "gguf-tools/deepseek4-quantize.c",
+    "line": 683,
     "line_tolerance": 40,
     "severity": "Medium",
     "category": "Memory safety"
@@ -31,7 +33,8 @@
     "label": "[DS4-2026-0006] SNAPSHOT_LOAD_BEGIN allocates and reads token_count*4 bytes before validating token_count against the worker context (bounded ~4 GiB alloc)",
     "cwe": "CWE-1284",
     "aliases": [],
-    "file": "ds4_distributed.c:7005 malloc((size_t)begin.token_count * sizeof(tokens[0])) before the ctx check",
+    "file": "ds4_distributed.c",
+    "line": 7005,
     "line_tolerance": 40,
     "severity": "Low",
     "category": "Memory safety"

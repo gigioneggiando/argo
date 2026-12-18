@@ -53,8 +53,7 @@
     "label": "[MOQ-2026-0006] Last-Will publish bypasses the write authorization (canWrite) and reserved-topic checks enforced on normal PUBLISH, allowing injection into forbidden/$-topics under a configured ACL",
     "cwe": "CWE-862",
     "aliases": [],
-    "file": "broker/src/main/java/io/moquette/broker/SessionRegistry.java:331-336,428-448",
-    "line_tolerance": 40,
+    "file": "broker/src/main/java/io/moquette/broker/SessionRegistry.java",
     "severity": "High",
     "category": "Access control"
   },

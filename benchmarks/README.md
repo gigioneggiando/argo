@@ -81,6 +81,12 @@ Output: `precision / recall / F1` overall and by **archetype** and **CWE**, writ
 page of the web UI. Since this session, each case's report also carries `cost_usd` and
 `latency_ms` (`{total, calls, mean}` — per-LLM-call wall-clock, not just per-stage), rolled up into
 `totals.cost_usd_total` / `totals.latency_ms_mean_per_call`.
+Those operational totals include calls made by invalid or interrupted trials;
+their results remain excluded from precision, recall and F1. The report also
+shows `cost_usd_valid_trials` and `latency_ms_valid_trials` for the valid
+subset. Unknown-usage budget reserves are reported separately as
+`unknown_reserved_usd_total`, not counted as known spend. Per-trial cost
+and latency statistics use valid trials only.
 
 These automatic numbers use CWE, file and line proximity (`score_basis: cwe_file_line_proximity`).
 They can pair different defects at the same location. `fp`/`spurious` means unmatched candidate;

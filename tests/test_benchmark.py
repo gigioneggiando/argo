@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from argo.benchmark import (_aggregate, _aggregate_cross_backend, _cheap_tier, ab_compare, adjudicate_run,
-                            compare_backends, load_suite, run_suite, score_run, validate_suite)
+from argo.benchmark import (Case, _aggregate, _aggregate_cross_backend, _cheap_tier, _run_case,
+                            ab_compare, adjudicate_run, compare_backends, load_suite, run_suite,
+                            score_run, validate_suite)
 
 SUITE = Path(__file__).resolve().parent.parent / "benchmarks"
 CORPORA = SUITE / "corpora"
@@ -154,6 +155,47 @@ def test_safe_site_rollup_excludes_invalid_trials():
     totals = _aggregate([valid, invalid], "suite")["totals"]
     assert totals["safe_control_sites"] == 1
     assert totals["safe_control_alerted_sites"] == 1
+
+
+def test_failed_benchmark_trial_keeps_spent_cost_and_latency(monkeypatch, tmp_path):
+    import argo.benchmark as benchmark
+    from argo.config import PipelineConfig
+
+    def fail_after_paid_call(ctx, *_args, **_kwargs):
+        ctx.ledger.log_call(run_id=ctx.run_id, stage="recon", model="mock",
+                            prompt_sha256="test", cost_usd=1.25,
+                            unknown_reserved_usd=0.4, duration_ms=2300)
+        raise RuntimeError("recon artifact could not be decoded")
+
+    monkeypatch.setattr(benchmark, "run_pipeline", fail_after_paid_call)
+    cfg = PipelineConfig(runner="mock", runs_dir=tmp_path / "runs",
+                         ledger_path=tmp_path / "ledger.sqlite")
+    failed = _run_case(cfg, Case(name="partial", brief=None, repo="unused", expected=[]), fixes=False)
+    assert failed["valid_trial"] is False
+    assert failed["invalid_reasons"] == ["pipeline_error"]
+    assert failed["cost_usd"] == 1.25
+    assert failed["unknown_reserved_usd"] == 0.4
+    assert failed["latency_ms"] == {"total": 2300, "calls": 1, "mean": 2300.0}
+
+    valid = {"name": "complete", "valid_trial": True, "tp": 1, "fp": 0, "fn": 0,
+             "cost_usd": 2.0, "latency_ms": {"total": 1000, "calls": 1},
+             "cwe_breakdown": {"CWE-863": [1, 0, 0]}}
+    report = _aggregate([valid, failed], "suite")
+    totals = report["totals"]
+    assert (totals["tp"], totals["fp"], totals["fn"]) == (1, 0, 0)
+    assert (totals["valid_trials"], totals["invalid_trials"]) == (1, 1)
+    assert totals["cost_usd_total"] == 3.25
+    assert totals["cost_usd_valid_trials"] == 2.0
+    assert totals["unknown_reserved_usd_total"] == 0.4
+    assert totals["latency_ms_total"] == 3300
+    assert totals["latency_ms_valid_trials"] == 1000
+    assert totals["latency_ms_mean_per_call"] == 1650.0
+    assert report["statistics"]["cost_usd"]["mean"] == 2.0
+    cross = _aggregate_cross_backend({"codex": report}, suite="suite", tier="custom")
+    codex = cross["totals_by_backend"]["codex"]
+    assert codex["cost_usd_total"] == 3.25
+    assert codex["cost_usd_valid_trials"] == 2.0
+    assert codex["unknown_reserved_usd_total"] == 0.4
 
 
 def test_ds4_imatrix_safe_control_is_separate_from_known_quantize_bug():

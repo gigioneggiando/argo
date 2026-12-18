@@ -156,6 +156,25 @@ def test_safe_site_rollup_excludes_invalid_trials():
     assert totals["safe_control_alerted_sites"] == 1
 
 
+def test_ds4_imatrix_safe_control_is_separate_from_known_quantize_bug():
+    labels = json.loads((CORPORA / "ds4-80ebbc3/expected_findings.json").read_text(encoding="utf-8"))
+    safe = [label for label in labels if label.get("kind") == "safe"]
+    assert len(safe) == 1
+    name = safe[0]["label"]
+    imatrix_claim = [{"id": "IMATRIX", "cwe": "CWE-787",
+                      "affected": ["gguf-tools/deepseek4-quantize.c:775"]}]
+    imatrix_score = score_run(imatrix_claim, labels)
+    assert imatrix_score["tp"] == 0
+    assert imatrix_score["safe_control_alerts"] == [
+        {"label": name, "finding_ids": ["IMATRIX"]}]
+
+    header_claim = [{"id": "HEADER", "cwe": "CWE-190",
+                     "affected": ["gguf-tools/deepseek4-quantize.c:479"]}]
+    header_score = score_run(header_claim, labels)
+    assert header_score["tp"] == 1
+    assert header_score["safe_control_alerts"] == []
+
+
 def test_adjudication_can_reject_nearby_wrong_mechanism():
     findings = [{"id": "KEY-READ", "cwe": "CWE-125", "affected": ["gguflib.c:191"]},
                 {"id": "DATA-RANGE", "cwe": "CWE-125", "affected": ["gguflib.c:294"]}]

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "corpus_id": "argo-confirmed-2026",
   "status": "frozen-partial",
-  "ground_truth_policy": "Only independently verified, pinned commits with maintainer/runtime evidence are added. No synthetic labels are invented to reach a target count.",
+  "ground_truth_policy": "Vulnerability labels require independently verified pinned commits and maintainer/runtime evidence. Safe-site controls require pinned source and path-specific source review; they do not assert repository-wide safety. No synthetic labels are invented to reach a target count.",
   "cases": [
     "baserow-7862aeb",
     "bonjour-service-takeover",
@@ -50,6 +50,7 @@
       "ssrf"
     ],
     "negative_cases": 0,
+    "safe_control_sites": 1,
     "expansion_2026_11_06": {
       "cases_added": 14,
       "vuln_labels_added": 43,

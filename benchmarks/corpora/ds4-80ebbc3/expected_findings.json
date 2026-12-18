@@ -82,5 +82,15 @@
     "line_tolerance": 40,
     "severity": "Critical",
     "category": "Memory safety"
+  },
+  {
+    "kind": "safe",
+    "label": "[SAFE-DS4-IMATRIX-NAME-001] guarded imatrix name length allocation and read (selected path only)",
+    "cwe": "CWE-190",
+    "aliases": ["CWE-787", "CWE-125", "CWE-476"],
+    "file": "gguf-tools/deepseek4-quantize.c",
+    "line": 775,
+    "line_tolerance": 2,
+    "category": "Memory safety"
   }
 ]

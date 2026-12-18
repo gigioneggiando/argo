@@ -50,7 +50,7 @@
       "ssrf"
     ],
     "negative_cases": 0,
-    "safe_control_sites": 1,
+    "safe_control_sites": 2,
     "expansion_2026_11_06": {
       "cases_added": 14,
       "vuln_labels_added": 43,

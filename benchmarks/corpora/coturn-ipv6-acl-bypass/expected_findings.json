@@ -7,5 +7,15 @@
     "line": 447,
     "line_tolerance": 40,
     "severity": "High"
+  },
+  {
+    "kind": "safe",
+    "label": "[SAFE-COTURN-PROM-CERT-001] nonwrapping PEM file-size allocation and bounded read (selected path only)",
+    "cwe": "CWE-190",
+    "aliases": ["CWE-787", "CWE-125"],
+    "file": "src/apps/relay/prom_server.c",
+    "line": 171,
+    "line_tolerance": 2,
+    "category": "Memory safety"
   }
 ]

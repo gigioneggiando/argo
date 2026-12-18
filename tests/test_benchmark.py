@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from argo.benchmark import (_aggregate_cross_backend, _cheap_tier, ab_compare, adjudicate_run,
-                            compare_backends, load_suite, run_suite, score_run)
+                            compare_backends, load_suite, run_suite, score_run, validate_suite)
 
 SUITE = Path(__file__).resolve().parent.parent / "benchmarks"
 CORPORA = SUITE / "corpora"
@@ -244,6 +244,27 @@ def test_load_suite():
     acme = next(c for c in cases if c.name == "acme-widgets")
     assert acme.archetype == "web_api_cms" and len(acme.expected) == 3
     assert Path(acme.brief).exists()
+
+
+def test_validate_corpus_rejects_embedded_line_and_ignored_tolerance(tmp_path):
+    cdir = tmp_path / "case"
+    cdir.mkdir()
+    (cdir / "case.json").write_text(json.dumps({
+        "name": "case", "repo": "https://example.com/repo", "commit": "a" * 40,
+    }), encoding="utf-8")
+    labels = [{"label": "bug", "cwe": "CWE-190", "file": "src/read.c:42 reader",
+               "line_tolerance": 20}]
+    path = cdir / "expected_findings.json"
+    path.write_text(json.dumps(labels), encoding="utf-8")
+    invalid = validate_suite(tmp_path)
+    assert not invalid["valid"]
+    assert any("file must be a relative path" in error for error in invalid["errors"])
+    assert any("line_tolerance requires line" in error for error in invalid["errors"])
+
+    labels[0].update(file="src/read.c", line=42)
+    path.write_text(json.dumps(labels), encoding="utf-8")
+    assert validate_suite(tmp_path)["valid"]
+    assert validate_suite(CORPORA)["valid"]
 
 
 def test_run_suite_mock(env):

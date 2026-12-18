@@ -49,6 +49,10 @@ sliced/traced; they don't affect scoring.
 A reported finding **matches** a label when the normalized CWE agrees (or is in `aliases`) and the
 file matches (path-suffix), optionally within `line_tolerance`. Labels are treated as exhaustive:
 an unmatched reported finding is a **false positive**, an unmatched label a **false negative**.
+Keep `file` as a repository-relative path only. Put a numeric location in `line`;
+`line_tolerance` has no effect without it and `bench-validate` rejects that
+combination. A label with no single representative line may omit both fields,
+but its automatic match covers the whole file and needs human issue adjudication.
 
 ## Run it
 

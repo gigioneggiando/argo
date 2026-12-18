@@ -3,7 +3,8 @@
     "label": "[GTA-2026-0005] API user subresource routes bypass private user visibility checks",
     "cwe": "CWE-862",
     "aliases": [],
-    "file": "routers/api/v1/api.go:927-942 individualPermsChecker",
+    "file": "routers/api/v1/api.go",
+    "line": 927,
     "line_tolerance": 40,
     "severity": "Low",
     "category": "Access control"

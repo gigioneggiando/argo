@@ -3,7 +3,8 @@
     "label": "[SDB-2026-0001] WASI line buffering permits guest-controlled host-memory growth outside the Store limiter",
     "cwe": "CWE-770",
     "aliases": [],
-    "file": "surrealism/runtime/src/wasi_context.rs:60 CallbackWriter",
+    "file": "surrealism/runtime/src/wasi_context.rs",
+    "line": 60,
     "line_tolerance": 40,
     "severity": "Medium",
     "category": "Denial of service"
@@ -12,7 +13,8 @@
     "label": "[SDB-2026-0013] Remote response header bytes can panic JavaScript fetch header accessors",
     "cwe": "CWE-248",
     "aliases": [],
-    "file": "surrealdb/core/src/fnc/script/fetch/func.rs:130 Headers::from_map",
+    "file": "surrealdb/core/src/fnc/script/fetch/func.rs",
+    "line": 130,
     "line_tolerance": 40,
     "severity": "Medium",
     "category": "Denial of service"

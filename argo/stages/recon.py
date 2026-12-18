@@ -32,6 +32,41 @@ _RESEARCH_BRIEF_CAP = 9000   # cap the injected Stage-1 brief so it can't domina
 # the whole run with "no audit prompts". The synthesis is read-only and idempotent, so retry it.
 _RECON_MAX_ATTEMPTS = 2
 
+# Windows writers can emit these punctuation characters as single CP1252 bytes
+# inside otherwise UTF-8 recon markdown. Decode only the offending byte; do
+# not accept an arbitrary legacy-encoded or binary artifact as an audit prompt.
+_WINDOWS_PUNCTUATION = {
+    0x91: "\u2018", 0x92: "\u2019", 0x93: "\u201c", 0x94: "\u201d",
+    0x96: "\u2013", 0x97: "\u2014",
+}
+
+
+def _read_generated_markdown(path: Path) -> str:
+    data = path.read_bytes()
+    try:
+        return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    except UnicodeDecodeError:
+        pass
+
+    parts: list[str] = []
+    offset = 0
+    repaired = 0
+    while offset < len(data):
+        try:
+            parts.append(data[offset:].decode("utf-8"))
+            break
+        except UnicodeDecodeError as exc:
+            parts.append(data[offset:offset + exc.start].decode("utf-8"))
+            bad = data[offset + exc.start:offset + exc.end]
+            if len(bad) != 1 or bad[0] not in _WINDOWS_PUNCTUATION:
+                raise
+            parts.append(_WINDOWS_PUNCTUATION[bad[0]])
+            repaired += 1
+            offset += exc.end
+    print(f"[recon] normalized {repaired} Windows punctuation byte(s) in {path.name} to UTF-8",
+          file=sys.stderr)
+    return "".join(parts).replace("\r\n", "\n").replace("\r", "\n")
+
 
 def _explicit_audit_prompt_refusal(message: str) -> bool:
     """Distinguish a model-declined handoff from a transient missing artifact.
@@ -276,12 +311,12 @@ def run(ctx: RunContext) -> list[Path]:
                       "continuing (prompts carry the ground truth inline)", file=sys.stderr)
         elif f.name == "synthesis_notes.md":
             (ctx.run_dir / "synthesis_notes.md").write_text(
-                f.read_text(encoding="utf-8"), encoding="utf-8")
+                _read_generated_markdown(f), encoding="utf-8")
         elif _is_any_audit_prompt(f):
             if not _is_audit_prompt(f.name):
                 print(f"[recon] accepting unprefixed audit prompt {f.name} as "
                       f"{_canonical_prompt_name(f.name)}", file=sys.stderr)
-            text = f.read_text(encoding="utf-8")
+            text = _read_generated_markdown(f)
             # Deterministically re-insert any prohibited technique the model paraphrased away
             # (only ever ADDS the scope's own constraints) before the hard gate below.
             text = ensure_prohibited_present(text, scope.prohibited_techniques)

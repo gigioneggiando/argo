@@ -101,3 +101,47 @@ def test_recon_still_retries_a_transient_failure(env):
     with pytest.raises(RunnerError):
         recon.run(ctx)
     assert ctx.runner.calls == 2
+
+
+class _WindowsPunctuationReconRunner(_FailFirstReconRunner):
+    def run(self, *, work_dir, **kw):
+        self.calls += 1
+        work = Path(work_dir)
+        work.mkdir(parents=True, exist_ok=True)
+        for src in RECON_FIXTURE.iterdir():
+            if src.is_file():
+                shutil.copy(src, work / src.name)
+        prompt = work / "audit_p1_full_scope.md"
+        original = prompt.read_bytes()
+        assert b"\xe2\x80\x94" in original
+        prompt.write_bytes(original.replace(b"\xe2\x80\x94", b"\x97", 1))
+        return SimpleNamespace(text="", work_dir=work, cost_usd=0.0, is_error=False)
+
+
+def test_recon_normalizes_cp1252_dash_without_skipping_prompt_guards(env, capsys):
+    ctx = env()
+    do_ingest(ctx, BRIEF, str(REPO))
+    ctx.runner = _WindowsPunctuationReconRunner()
+
+    prompts = recon.run(ctx)
+
+    assert ctx.runner.calls == 1
+    normalized = (ctx.prompts_out_dir / "audit_p1_full_scope.md").read_bytes()
+    assert b"\x97" not in normalized
+    assert b"\xe2\x80\x94" in normalized
+    assert len(prompts) == 2
+    assert "normalized 1 Windows punctuation byte" in capsys.readouterr().err
+
+
+def test_recon_rejects_unknown_invalid_markdown_byte(tmp_path):
+    import pytest
+    p = tmp_path / "audit_bad.md"
+    p.write_bytes(b"# Audit \xff\n")
+    with pytest.raises(UnicodeDecodeError):
+        recon._read_generated_markdown(p)
+
+
+def test_recon_windows_punctuation_preserves_universal_newlines(tmp_path):
+    p = tmp_path / "audit_crlf.md"
+    p.write_bytes(b"# Audit \x97\r\nnext line\r\n")
+    assert recon._read_generated_markdown(p) == "# Audit \u2014\nnext line\n"

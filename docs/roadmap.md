@@ -25,8 +25,11 @@ These are deliberately recorded as follow-ups rather than silently inferred as c
   from maintainer verdicts (fixed, CVE'd or publicly fixed), owner-reviewed, all commits verified
   upstream; each case lists every clear-verdict finding at its commit. Coverage: DoS 14, memory
   safety 11, access control 7, SSRF / crypto / auth 3 each, injection and path 1 each; 2 Critical,
-  13 High, 22 Medium, 6 Low. Still open: negative (`kind: "safe"`) cases, which stay private for
-  now, and further cases as held findings become public (fixed or advisory published).
+  13 High, 22 Medium, 6 Low. Two source-reviewed, selected-path `kind: "safe"` controls now
+  accompany positive cases in DS4 and Coturn. They are development controls with narrow
+  mechanism verdicts, not negative-only repositories or held-out precision measurements.
+  Still open: independently verified negative-only cases with defensible review scope, and
+  further positive cases as held findings become public (fixed or advisory published).
 - **Repeated cross-provider matrix:** run documented N≥3 comparisons on the same pinned corpus and
   settings across Claude, Codex, Gemini, and selected local/open-weight models (start with Qwen and
   DeepSeek), including effort variants and mixed-provider validation. First confirm `bench-cross`

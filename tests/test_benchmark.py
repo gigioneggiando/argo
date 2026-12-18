@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from argo.benchmark import (_aggregate_cross_backend, _cheap_tier, ab_compare, adjudicate_run,
+from argo.benchmark import (_aggregate, _aggregate_cross_backend, _cheap_tier, ab_compare, adjudicate_run,
                             compare_backends, load_suite, run_suite, score_run, validate_suite)
 
 SUITE = Path(__file__).resolve().parent.parent / "benchmarks"
@@ -126,6 +126,34 @@ def test_score_line_range_must_overlap_expected_location():
     assert score_run(distant, expected)["tp"] == 0
     assert score_run(nearby, expected)["tp"] == 1
     assert score_run(no_line, expected)["tp"] == 0
+
+
+def test_safe_site_alerts_are_visible_without_changing_proximity_score():
+    finding = {"id": "F1", "cwe": "CWE-190", "affected": ["src/read.c:42"]}
+    vuln = {"label": "known bug", "cwe": "CWE-190", "file": "src/read.c",
+            "line": 42, "line_tolerance": 5}
+    safe_near = {"kind": "safe", "label": "guarded arithmetic", "cwe": "CWE-190",
+                 "file": "src/read.c", "line": 45, "line_tolerance": 5}
+    safe_far = {"kind": "safe", "label": "other guarded site", "cwe": "CWE-190",
+                "file": "src/read.c", "line": 200, "line_tolerance": 5}
+    baseline = score_run([finding], [vuln])
+    scored = score_run([finding], [vuln, safe_near, safe_far])
+    assert (scored["tp"], scored["fp"], scored["fn"]) == (
+        baseline["tp"], baseline["fp"], baseline["fn"])
+    assert scored["safe_control_sites"] == 2
+    assert scored["safe_control_alerts"] == [
+        {"label": "guarded arithmetic", "finding_ids": ["F1"]}]
+
+
+def test_safe_site_rollup_excludes_invalid_trials():
+    safe = {"kind": "safe", "label": "guarded arithmetic", "cwe": "CWE-190",
+            "file": "src/read.c", "line": 42, "line_tolerance": 5}
+    finding = {"id": "F1", "cwe": "CWE-190", "affected": ["src/read.c:42"]}
+    valid = {**score_run([finding], [safe]), "valid_trial": True}
+    invalid = {**score_run([finding], [safe]), "valid_trial": False}
+    totals = _aggregate([valid, invalid], "suite")["totals"]
+    assert totals["safe_control_sites"] == 1
+    assert totals["safe_control_alerted_sites"] == 1
 
 
 def test_adjudication_can_reject_nearby_wrong_mechanism():

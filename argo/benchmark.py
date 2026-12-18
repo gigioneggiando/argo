@@ -204,6 +204,7 @@ def _matches(finding: dict, exp: dict) -> bool:
 def score_run(findings: list[dict], expected: list[dict]) -> dict:
     """Greedy one-to-one *proximity* match; not human-approved issue identity."""
     vulns = [e for e in expected if e.get("kind", "vuln") != "safe"]
+    safe_controls = [e for e in expected if e.get("kind") == "safe"]
     used: set[int] = set()
     matched, missed = [], []
     for exp in vulns:
@@ -215,13 +216,22 @@ def score_run(findings: list[dict], expected: list[dict]) -> dict:
             used.add(hit)
             matched.append({"label": exp.get("label"), "finding_id": findings[hit].get("id")})
     spurious = [f.get("id") for i, f in enumerate(findings) if i not in used]
+    # A safe-site alert is diagnostic. A candidate may also match a vulnerability
+    # label nearby; keep it visible for issue-level review without changing TP/FP/FN.
+    safe_control_alerts = [
+        {"label": exp.get("label"), "finding_ids": hits}
+        for exp in safe_controls
+        if (hits := [f.get("id") for f in findings if _matches(f, exp)])
+    ]
     tp, fp, fn = len(matched), len(spurious), len(missed)
     precision = tp / (tp + fp) if (tp + fp) else (1.0 if tp == 0 and fn == 0 else 0.0)
     recall = tp / (tp + fn) if (tp + fn) else 1.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
     return {"score_basis": "cwe_file_line_proximity", "tp": tp, "fp": fp, "fn": fn,
             "precision": round(precision, 4), "recall": round(recall, 4), "f1": round(f1, 4),
-            "matched": matched, "missed": missed, "spurious": spurious}
+            "matched": matched, "missed": missed, "spurious": spurious,
+            "safe_control_sites": len(safe_controls),
+            "safe_control_alerts": safe_control_alerts}
 
 
 def adjudicate_run(findings: list[dict], expected: list[dict], review: dict) -> dict:
@@ -306,6 +316,8 @@ def _aggregate(case_results: list[dict], suite: str) -> dict:
         "score_basis": "cwe_file_line_proximity",
         "totals": {**_prf(tp, fp, fn), "cases": len(case_results),
                    "valid_trials": len(valid), "invalid_trials": len(case_results) - len(valid),
+                   "safe_control_sites": sum(c.get("safe_control_sites", 0) for c in valid),
+                   "safe_control_alerted_sites": sum(len(c.get("safe_control_alerts", [])) for c in valid),
                    "cost_usd_total": round(cost_total, 6),
                    "latency_ms_total": latency_total,
                    "latency_ms_mean_per_call": (round(latency_total / total_calls, 1)

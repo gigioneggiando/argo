@@ -285,9 +285,14 @@ def _aggregate(case_results: list[dict], suite: str) -> dict:
     tp = sum(c["tp"] for c in valid)
     fp = sum(c["fp"] for c in valid)
     fn = sum(c["fn"] for c in valid)
-    cost_total = sum(c.get("cost_usd", 0.0) for c in valid)
-    call_counts = [c["latency_ms"]["calls"] for c in valid if c.get("latency_ms")]
-    latency_total = sum(c["latency_ms"]["total"] for c in valid if c.get("latency_ms"))
+    # Failed pipelines can spend tokens before becoming invalid. Operational
+    # totals include every attempt; issue-quality metrics remain valid-only.
+    cost_total = sum(c.get("cost_usd", 0.0) for c in case_results)
+    valid_cost_total = sum(c.get("cost_usd", 0.0) for c in valid)
+    reserve_total = sum(c.get("unknown_reserved_usd", 0.0) for c in case_results)
+    call_counts = [c["latency_ms"]["calls"] for c in case_results if c.get("latency_ms")]
+    latency_total = sum(c["latency_ms"]["total"] for c in case_results if c.get("latency_ms"))
+    valid_latency_total = sum(c["latency_ms"]["total"] for c in valid if c.get("latency_ms"))
     by_arch: dict[str, list[int]] = {}
     by_cwe: dict[str, list[int]] = {}
     for c in valid:
@@ -319,7 +324,10 @@ def _aggregate(case_results: list[dict], suite: str) -> dict:
                    "safe_control_sites": sum(c.get("safe_control_sites", 0) for c in valid),
                    "safe_control_alerted_sites": sum(len(c.get("safe_control_alerts", [])) for c in valid),
                    "cost_usd_total": round(cost_total, 6),
+                   "cost_usd_valid_trials": round(valid_cost_total, 6),
+                   "unknown_reserved_usd_total": round(reserve_total, 6),
                    "latency_ms_total": latency_total,
+                   "latency_ms_valid_trials": valid_latency_total,
                    "latency_ms_mean_per_call": (round(latency_total / total_calls, 1)
                                                 if total_calls else 0.0)},
         "statistics": {"cost_usd": _stats(costs), "latency_ms_total": _stats(latencies)},
@@ -357,34 +365,40 @@ def _run_case(base_config, case: Case, *, fixes: bool, re_audit: bool = False) -
     if case.scenario:
         cfg = cfg.with_overrides(fixtures_scenario=case.scenario)
     ctx = build_context(cfg, new_run_id())
+    def usage() -> tuple[float, float, dict]:
+        try:
+            cost = ctx.ledger.run_cost(ctx.run_id)
+            gated = ctx.ledger.run_budget_spent(ctx.run_id)
+        except Exception:
+            cost = gated = 0.0
+        try:
+            durations = ctx.ledger.call_durations(ctx.run_id)
+        except Exception:
+            durations = []
+        latency = {"total": sum(durations), "calls": len(durations),
+                   "mean": round(sum(durations) / len(durations), 1) if durations else 0.0}
+        return round(cost, 6), round(max(0.0, gated - cost), 6), latency
+
     try:
         run_pipeline(ctx, case.brief, case.repo, commit=case.commit)
         vf = json.loads(ctx.validated_findings_path.read_text(encoding="utf-8-sig"))
     except Exception as exc:
+        cost, reserve, latency = usage()
         return {"name": case.name, "run_id": ctx.run_id, "archetype": case.archetype,
                 "valid_trial": False, "invalid_reasons": ["pipeline_error"],
                 "error": f"{type(exc).__name__}: {exc}", "tp": 0, "fp": 0, "fn": 0,
                 "precision": 0.0, "recall": 0.0, "f1": 0.0, "matched": [], "missed": [],
-                "spurious": [], "cost_usd": 0.0,
-                "latency_ms": {"total": 0.0, "calls": 0, "mean": 0.0},
+                "spurious": [], "cost_usd": cost, "unknown_reserved_usd": reserve,
+                "latency_ms": latency,
                 "provenance": {"target_commit": case.commit, "case": case.name}}
     findings = vf.get("findings", [])
     score = score_run(findings, case.expected)
     meta = (json.loads(ctx.meta_path.read_text(encoding="utf-8-sig"))
             if ctx.meta_path.exists() else {})
     archetype = case.archetype or meta.get("archetype")
-    try:
-        cost = ctx.ledger.run_cost(ctx.run_id)
-    except Exception:
-        cost = 0.0
-    try:
-        durations = ctx.ledger.call_durations(ctx.run_id)
-    except Exception:
-        durations = []
-    latency_ms = {"total": sum(durations), "calls": len(durations),
-                  "mean": round(sum(durations) / len(durations), 1) if durations else 0.0}
+    cost, reserve, latency_ms = usage()
     entry = {"name": case.name, "run_id": ctx.run_id, "archetype": archetype,
-             "cost_usd": round(cost, 6), "latency_ms": latency_ms,
+             "cost_usd": cost, "unknown_reserved_usd": reserve, "latency_ms": latency_ms,
              "cwe_breakdown": _cwe_breakdown(findings, case.expected, score), **score}
     mismatches = ctx.ledger.run_model_mismatches(ctx.run_id)
     audited_commit = str(meta.get("repo_commit") or "")
@@ -529,6 +543,8 @@ def _aggregate_cross_backend(backend_reports: dict[str, dict], *, suite: str, ti
         totals_by_backend[name] = {
             "precision": t["precision"], "recall": t["recall"], "f1": t["f1"],
             "cost_usd_total": t["cost_usd_total"],
+            "cost_usd_valid_trials": t.get("cost_usd_valid_trials", t["cost_usd_total"]),
+            "unknown_reserved_usd_total": t.get("unknown_reserved_usd_total", 0.0),
             "valid_trials": t.get("valid_trials", t.get("cases", 0)),
             "invalid_trials": t.get("invalid_trials", 0),
             "mean_latency_ms": t["latency_ms_mean_per_call"],

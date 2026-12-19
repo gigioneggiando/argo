@@ -103,6 +103,29 @@ def test_recon_still_retries_a_transient_failure(env):
     assert ctx.runner.calls == 2
 
 
+def test_recon_surfaces_daily_quota_with_only_runner_policy_file(env):
+    import pytest
+    from argo.runner import RunnerError, _classify_failure_text
+
+    class _QuotaRunner:
+        calls = 0
+
+        def run(self, *, work_dir, **kw):
+            self.calls += 1
+            Path(work_dir).mkdir(parents=True, exist_ok=True)
+            Path(work_dir, ".argo_gemini_policy.toml").write_text("policy", encoding="utf-8")
+            message = "You have exhausted your daily quota on this model."
+            raise RunnerError(message, retryable=True,
+                              failure_kind=_classify_failure_text(message))
+
+    ctx = env()
+    do_ingest(ctx, BRIEF, str(REPO))
+    ctx.runner = _QuotaRunner()
+    with pytest.raises(RunnerError, match="daily quota"):
+        recon.run(ctx)
+    assert ctx.runner.calls == 1
+
+
 class _WindowsPunctuationReconRunner(_FailFirstReconRunner):
     def run(self, *, work_dir, **kw):
         self.calls += 1

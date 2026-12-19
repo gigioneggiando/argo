@@ -2460,6 +2460,8 @@ def _classify_failure_text(text: str | None) -> FailureKind | None:
         return "moderation_flagged"
     if _CREDITS_EXHAUSTED_SIGNATURE in s:
         return "credits_exhausted"
+    if "exhausted your daily quota" in s or "daily quota on this model" in s:
+        return "request_limit"
     if any(h in s for h in _RETRYABLE_HINTS):
         return "rate_limited"
     return None

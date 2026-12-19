@@ -1,0 +1,22 @@
+[
+  {
+    "label": "[CVE-2026-33327] vipsload accepts image dimensions without checking the full pixel-size product, allowing integer overflow in the predicted image size and a subsequent heap-buffer overflow",
+    "cwe": "CWE-190",
+    "aliases": ["CWE-787"],
+    "file": "libvips/iofuncs/image.c",
+    "line": 951,
+    "line_tolerance": 25,
+    "severity": "High",
+    "category": "Memory safety"
+  },
+  {
+    "kind": "safe",
+    "label": "[SAFE-LIBVIPS-BLOB-COPY-001] bounded length-plus-one destination allocation and copy in vips_image_set_blob_copy (selected path only)",
+    "cwe": "CWE-190",
+    "aliases": ["CWE-787"],
+    "file": "libvips/iofuncs/header.c",
+    "line": 1774,
+    "line_tolerance": 10,
+    "category": "Memory safety"
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "name": "libvips-vipsload-dimension-overflow",
+  "repo": "https://github.com/libvips/libvips",
+  "commit": "c089c49905f4b651e558c6e3df65c27d8943de7b",
+  "archetype": "library_sdk",
+  "corpus_id": "public-maintainer-2026",
+  "cve_ids": ["CVE-2026-33327"],
+  "expected": "expected_findings.json"
+}

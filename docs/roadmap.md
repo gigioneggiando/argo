@@ -21,12 +21,13 @@ defaults.
 
 These are deliberately recorded as follow-ups rather than silently inferred as complete:
 
-- **Corpus expansion — 19 cases (2026-11-06).** 14 cases / 43 labels added to `benchmarks/corpora/`
+- **Corpus expansion — 20 cases (2026-12-19).** The 2026-11-06 tranche added 14 cases / 43 labels to `benchmarks/corpora/`
   from maintainer verdicts (fixed, CVE'd or publicly fixed), owner-reviewed, all commits verified
   upstream; each case lists every clear-verdict finding at its commit. Coverage: DoS 14, memory
   safety 11, access control 7, SSRF / crypto / auth 3 each, injection and path 1 each; 2 Critical,
-  13 High, 22 Medium, 6 Low. Two source-reviewed, selected-path `kind: "safe"` controls now
-  accompany positive cases in DS4 and Coturn. They are development controls with narrow
+  13 High, 22 Medium, 6 Low. A later public libvips CVE case adds one positive label.
+  Three source-reviewed, selected-path `kind: "safe"` controls now
+  accompany positive cases in DS4, Coturn and libvips. They are development controls with narrow
   mechanism verdicts, not negative-only repositories or held-out precision measurements.
   Still open: independently verified negative-only cases with defensible review scope, and
   further positive cases as held findings become public (fixed or advisory published).

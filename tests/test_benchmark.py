@@ -236,6 +236,26 @@ def test_coturn_prometheus_safe_control_is_separate_from_ipv6_acl_bug():
     assert acl_score["safe_control_alerts"] == []
 
 
+def test_libvips_blob_safe_control_is_separate_from_public_dimension_bug():
+    labels = json.loads((CORPORA / "libvips-c089c49/expected_findings.json").read_text(encoding="utf-8"))
+    safe = [label for label in labels if label.get("kind") == "safe"]
+    assert len(safe) == 1
+    name = safe[0]["label"]
+
+    blob_claim = [{"id": "BLOB", "cwe": "CWE-190",
+                   "affected": ["libvips/iofuncs/header.c:1774"]}]
+    blob_score = score_run(blob_claim, labels)
+    assert blob_score["tp"] == 0
+    assert blob_score["safe_control_alerts"] == [
+        {"label": name, "finding_ids": ["BLOB"]}]
+
+    dimension_claim = [{"id": "DIMENSION", "cwe": "CWE-190",
+                        "affected": ["libvips/iofuncs/image.c:951"]}]
+    dimension_score = score_run(dimension_claim, labels)
+    assert dimension_score["tp"] == 1
+    assert dimension_score["safe_control_alerts"] == []
+
+
 def test_adjudication_can_reject_nearby_wrong_mechanism():
     findings = [{"id": "KEY-READ", "cwe": "CWE-125", "affected": ["gguflib.c:191"]},
                 {"id": "DATA-RANGE", "cwe": "CWE-125", "affected": ["gguflib.c:294"]}]

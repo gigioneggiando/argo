@@ -249,7 +249,10 @@ def run(ctx: RunContext) -> list[Path]:
             # Session died (e.g. timeout / machine sleep) but may have already written artifacts to
             # scratch. Recover them; the well-formedness guardrail below still gates every prompt.
             last_exc = exc
-            files = sorted(p for p in work.glob("*") if p.is_file())
+            # Runner-owned policy files are not model artifacts. Counting one as a
+            # partial result hides the actual provider error when recon produced nothing.
+            files = sorted(p for p in work.glob("*")
+                           if p.is_file() and not p.name.startswith(".argo_"))
             print(f"[recon] session failed ({exc}); recovered {len(files)} partial artifact(s) "
                   "from the scratch dir", file=sys.stderr)
             if getattr(exc, "failure_kind", None) in TERMINAL_FAILURE_KINDS:
@@ -271,7 +274,7 @@ def run(ctx: RunContext) -> list[Path]:
             print(f"[recon] attempt {attempt}/{_RECON_MAX_ATTEMPTS} produced no audit prompts "
                   "(transient cutoff?); retrying recon-synthesis", file=sys.stderr)
 
-    if not files and last_exc is not None:
+    if last_exc is not None and not any(_is_any_audit_prompt(f) for f in files):
         raise last_exc
 
     for f in files:

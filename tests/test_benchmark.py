@@ -250,10 +250,14 @@ def test_libvips_blob_safe_control_is_separate_from_public_dimension_bug():
         {"label": name, "finding_ids": ["BLOB"]}]
 
     dimension_claim = [{"id": "DIMENSION", "cwe": "CWE-190",
-                        "affected": ["libvips/iofuncs/image.c:951"]}]
+                        "affected": ["libvips/iofuncs/image.c:680"]}]
     dimension_score = score_run(dimension_claim, labels)
     assert dimension_score["tp"] == 1
     assert dimension_score["safe_control_alerts"] == []
+
+    mode_a_claim = [{"id": "MODE-A", "cwe": "CWE-190",
+                     "affected": ["libvips/iofuncs/image.c:951"]}]
+    assert score_run(mode_a_claim, labels)["tp"] == 0
 
 
 def test_adjudication_can_reject_nearby_wrong_mechanism():

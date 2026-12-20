@@ -10,13 +10,17 @@ run for the corpus addition.
 
 At this pin, `vips_image_sanity` checks positive dimensions but does not
 check that element size × bands × width × height fits the `guint64`
-pixel-size calculation. `vips_image_build` then uses
-`VIPS_IMAGE_SIZEOF_IMAGE(image)` in the `vipsload` file-length check near
-`libvips/iofuncs/image.c:951`. The fix adds checked multiplication to
-sanity validation and changes that file-length calculation. The positive
-label tracks this maintainer-confirmed mechanism; a proximity match at
-the cited line still requires issue-level review before counting exact
-coverage. It does not label every defect in libvips at this commit.
+pixel-size calculation. The positive label is anchored at the missing
+checked-product guard near `libvips/iofuncs/image.c:680`. The fix adds
+that guard, calls sanity during object build, and adjusts write
+preparation. `vipsload` opens native files in mode `r`
+(`libvips/foreign/vipsload.c:130`). The file-length comparison at
+`image.c:951` is inside mode `a`; although the fix also changes it, that
+expression is not the ordinary `vipsload` entry path or a suitable root
+anchor for this label. A proximity match at the new anchor still requires
+issue-level source-to-sink review before counting exact coverage. This
+edit does not rescore the historical pilot, which used the previous label
+location, or label every defect in libvips.
 
 `SAFE-LIBVIPS-BLOB-COPY-001` is a separate, selected-path control in
 `libvips/iofuncs/header.c:1765-1784`. `vips_image_set_blob_copy` returns

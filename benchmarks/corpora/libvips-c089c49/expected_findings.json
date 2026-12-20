@@ -4,7 +4,7 @@
     "cwe": "CWE-190",
     "aliases": ["CWE-787"],
     "file": "libvips/iofuncs/image.c",
-    "line": 951,
+    "line": 680,
     "line_tolerance": 25,
     "severity": "High",
     "category": "Memory safety"
